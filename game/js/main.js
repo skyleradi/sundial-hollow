@@ -178,6 +178,7 @@ window.__hollow = {
     const shot = buildShot(name);
     Object.assign(state, shot.state);
     Object.assign(view, shot.view);
+    state.tool = view.tool;
     ui.sync(state);
     ui.hint(shot.hint ?? ui.hintFor(state));
     if (shot.toast) ui.toast(shot.toast, shot.ok ?? true);
