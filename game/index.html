@@ -1,48 +1,57 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sundial Hollow — a small gardening life</title>
-<link rel="stylesheet" href="./css/garden.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sundial Hollow — a small gardening life</title>
+  <link rel="stylesheet" href="css/garden.css" />
 </head>
 <body>
-<main id="stage">
-  <canvas id="world" width="1280" height="720"
-    aria-label="Sundial Hollow: a garden seen from above at an angle. Till soil, plant seeds, water the beds and harvest by the season."></canvas>
+  <main id="frame">
+    <canvas id="view" width="1280" height="720" aria-label="The garden"></canvas>
 
-  <header id="season-bar" class="panel">
-    <div class="season-head">
-      <span id="season-name">Spring</span>
-      <span id="year-label">Year 1</span>
+    <div id="hud">
+      <section id="calendar" class="card">
+        <header>
+          <span id="season-label">Spring</span>
+          <span id="year-label">Year 1</span>
+        </header>
+        <div id="day-grid" aria-hidden="true"></div>
+        <p id="almanac">Wake the beds and pay back the first seed bill.</p>
+        <footer>
+          <span id="day-label">Day 1</span>
+          <span id="weather-label">Clear sky</span>
+        </footer>
+      </section>
+
+      <section id="purse" class="card">
+        <div class="row"><span class="tag">Purse</span><strong id="gold">120</strong><span class="unit">marks</span></div>
+        <div class="row"><span class="tag">Crate</span><strong id="crate-value">0</strong><span class="unit">marks</span></div>
+        <div class="bar" title="Energy"><i id="energy-fill"></i><span id="energy-label">100</span></div>
+        <div class="bar can" title="Water in the can"><i id="can-fill"></i><span id="can-label">12</span></div>
+      </section>
+
+      <section id="seed-pouch" class="card">
+        <h2>Seed pouch</h2>
+        <ul id="seed-list"></ul>
+      </section>
+
+      <section id="toolbelt" class="card">
+        <button class="slot" data-tool="hoe"><canvas width="34" height="34"></canvas><em>1</em></button>
+        <button class="slot" data-tool="can"><canvas width="34" height="34"></canvas><em>2</em></button>
+        <button class="slot" data-tool="seed"><canvas width="34" height="34"></canvas><em>3</em></button>
+        <button class="slot" data-tool="sickle"><canvas width="34" height="34"></canvas><em>4</em></button>
+        <button class="slot" data-tool="crate"><canvas width="34" height="34"></canvas><em>5</em></button>
+      </section>
+
+      <div id="toast-line"></div>
+
+      <section id="hint-card">
+        <p id="hint-text">Click a bed to work it. The pouch holds what you can plant.</p>
+      </section>
     </div>
-    <ol id="day-grid" aria-label="Season calendar, days one to twenty-eight"></ol>
-    <div class="season-foot">
-      <span id="weather-label">Clear sky</span>
-      <span id="clock-label">Morning</span>
-    </div>
-  </header>
+  </main>
 
-  <section id="seed-pouch" class="panel" aria-label="Seed inventory">
-    <h2>Seed pouch</h2>
-    <ul id="seed-list"></ul>
-  </section>
-
-  <section id="harvest-shelf" class="panel" aria-label="Harvest inventory and coin">
-    <h2>Harvest</h2>
-    <ul id="harvest-list"></ul>
-    <p class="coin-row"><span id="coin-total">0</span><span class="coin-word">marks</span></p>
-  </section>
-
-  <nav id="tool-belt" class="panel" aria-label="Tools"></nav>
-
-  <section id="hint-card" class="panel">
-    <p id="hint-text">Till a bed, plant a seed, water it, and sleep.</p>
-  </section>
-
-  <div id="toast-line" role="status" aria-live="polite"></div>
-  <div id="sleep-veil"></div>
-</main>
-<script type="module" src="./js/main.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -1,229 +1,195 @@
-// main.js — the clock of the game: it owns the state, runs the frame loop, and wires
-// the pointer, the keys, the parchment panels and the four staged screenshot mornings.
+// main.js — the frame loop and the wiring. It owns the clock the picture needs (light,
+// sway, rain), turns clicks into verbs, and keeps the HUD honest.
 
+import { CROP_BY_ID } from './crops.js';
 import { attachInput } from './input.js';
-import { drawScene, hitTile, tilePos, VIEW_H, VIEW_W } from './render.js';
+import { VIEW_H, VIEW_W, drawScene, hitTile, tilePos } from './render.js';
 import { buildShot } from './shots.js';
 import { loadGame, newGame, saveGame } from './state.js';
 import * as ui from './ui.js';
 import * as world from './world.js';
 
-const canvas = document.getElementById('world');
+const canvas = document.getElementById('view');
 const ctx = canvas.getContext('2d');
-const params = new URLSearchParams(window.location.search);
-const shotName = params.get('shot');
-const isShot = Boolean(shotName);
 
-const staged = isShot ? buildShot(shotName) : null;
-const state = staged?.state ?? loadGame() ?? newGame(1);
-const extra = staged?.extra ?? {};
+const state = loadGame() ?? newGame(Date.now() % 100000);
 
 const view = {
   time: 0,
-  phase: extra.phase ?? 0.24,
-  pointer: { x: VIEW_W / 2, y: VIEW_H / 2 },
-  hover: extra.hover ?? null,
-  tool: state.tool,
-  gardener: null,
-  heldWater: false,
-  shop: Boolean(extra.shop),
+  phase: 0.1,
+  tool: state.tool ?? 'can',
+  chosen: state.chosen ?? null,
+  hover: null,
+  pointer: null,
+  heldWater: 0,
+  gardener: { x: 500, y: 470, facing: 1 },
 };
 
-ui.bindUi();
-ui.onToolClick((tool) => {
-  const result = world.selectTool(state, tool);
-  ui.showToast(result.message);
-  refresh();
-});
+if (!state.chosen) {
+  const first = Object.keys(state.seeds).find((id) => (state.seeds[id] ?? 0) > 0);
+  state.chosen = first ?? null;
+}
+view.chosen = state.chosen;
 
-const pointer = attachInput(canvas, {
-  onMove(point, tile, zones) {
-    view.pointer = point;
-    view.hover = tile;
-    view.shop = view.shop && zones.stall;
-    if (!isShot) placeGardener(tile);
-    refreshHint(tile);
+function say(result) {
+  ui.toast(result.line, result.ok);
+  if (!result.ok) return result;
+  ui.sync(state);
+  return result;
+}
+
+function placeGardener(at) {
+  const pos = tilePos(at.bedIndex, at.row, at.col);
+  view.gardener = { x: pos.x - 44, y: pos.y + 14, facing: 1 };
+}
+
+function useTool(at) {
+  placeGardener(at);
+  if (view.tool === 'hoe') return say(world.act(state, 'till', { at }));
+  if (view.tool === 'can') {
+    const result = say(world.act(state, 'water', { at }));
+    if (result.ok) view.heldWater = 1;
+    return result;
+  }
+  if (view.tool === 'seed') {
+    if (!state.chosen) return say({ ok: false, line: 'Pick a seed in the pouch first.' });
+    return say(world.act(state, 'plant', { at, cropId: state.chosen }));
+  }
+  if (view.tool === 'sickle') return say(world.act(state, 'harvest', { at }));
+  const tile = state.beds[at.bedIndex].tiles.find((t) => t.row === at.row && t.col === at.col);
+  if (tile && tile.crop && tile.crop.stage === 4) {
+    view.tool = 'sickle';
+    state.tool = 'sickle';
+    return say(world.act(state, 'harvest', { at }));
+  }
+  return say({ ok: false, line: 'The crate tool only cuts ripe crops — or click the stall to sell.' });
+}
+
+attachInput(canvas, {
+  tile(at) {
+    useTool(at);
   },
-  onLeave() {
-    view.hover = null;
-    if (!isShot) placeGardener(null);
+  well() {
+    view.heldWater = 1;
+    say(world.act(state, 'refill'));
   },
-  onClick(point, tile, zones) {
-    if (zones.well) {
-      const result = world.refill(state);
-      ui.showToast(result.message);
-      view.heldWater = false;
-      refresh();
+  stall() {
+    const result = say(world.act(state, 'sell'));
+    if (result.ok) view.heldWater = 0;
+  },
+  cottage() {
+    const result = say(world.act(state, 'sleep'));
+    view.phase = 0.08;
+    view.heldWater = 0;
+    if (result.ok) saveGame(state);
+  },
+  away() {
+    ui.hint(ui.hintFor(state));
+  },
+  pointer(p, at) {
+    view.pointer = p;
+    view.hover = at;
+    if (!at) {
+      ui.hint(ui.hintFor(state));
       return;
     }
-    if (zones.stall) {
-      view.shop = !view.shop;
-      ui.renderStall(state, view.shop);
+    const tile = state.beds[at.bedIndex].tiles.find((t) => t.row === at.row && t.col === at.col);
+    if (tile && tile.crop) {
+      const crop = CROP_BY_ID.get(tile.crop.id);
+      const stage = ['sown', 'sprouting', 'leafing', 'in bud', 'ripe'][tile.crop.stage];
+      ui.hint(`${crop.name} — ${stage}${tile.crop.stage === 4 ? `, ${world.stallList(state).find((s) => s.id === crop.id)?.price ?? crop.sellPrice} marks` : ` · water ${tile.water}/2`}`);
+    } else if (tile && tile.tilled) {
+      ui.hint(`Open square, watered ${tile.water}/2. Sow a seed or leave it fallow.`);
+    } else {
+      ui.hint('Unbroken ground. The hoe opens it.');
+    }
+  },
+  seed(id) {
+    const held = state.seeds[id] ?? 0;
+    if (held > 0) {
+      state.chosen = id;
+      view.chosen = id;
+      view.tool = 'seed';
+      state.tool = 'seed';
+      ui.sync(state);
+      ui.hint(`${CROP_BY_ID.get(id).name} seed in hand — click a tilled square.`);
       return;
     }
-    act(tile);
+    const bought = say(world.act(state, 'buy', { cropId: id }));
+    if (bought.ok) {
+      state.chosen = id;
+      view.chosen = id;
+      view.tool = 'seed';
+      state.tool = 'seed';
+      ui.sync(state);
+    }
   },
-  onTool(tool) {
-    const result = world.selectTool(state, tool);
-    ui.showToast(result.message);
-    refresh();
+  tool(name) {
+    view.tool = name;
+    state.tool = name;
+    ui.sync(state);
+    const lines = {
+      hoe: 'Hoe in hand — open a square of new ground.',
+      can: 'Watering can — one square per click, the well refills it.',
+      seed: 'Seed pouch — click a tilled square to sow.',
+      sickle: 'Sickle — cut what is ripe and it goes to the crate.',
+      crate: 'Crate — click the stall counter to sell, or a ripe square to cut it.',
+    };
+    ui.hint(lines[name] ?? '');
   },
-  onAct() {
-    act(view.hover);
+  night() {
+    const result = say(world.act(state, 'sleep'));
+    view.phase = 0.08;
+    view.heldWater = 0;
+    if (result.ok) {
+      saveGame(state);
+      ui.hint(ui.hintFor(state));
+    }
   },
-  onSleep() {
-    goToSleep();
+  sell() {
+    say(world.act(state, 'sell'));
   },
-  onRefill() {
-    const result = world.refill(state);
-    ui.showToast(result.message);
-    refresh();
-  },
-  onSell() {
-    const result = world.sellAll(state);
-    ui.showToast(result.message);
-    refresh();
-  },
-  onShop() {
-    view.shop = !view.shop;
-    ui.renderStall(state, view.shop);
-  },
-  onClose() {
-    view.shop = false;
-    ui.renderStall(state, false);
+  help() {
+    ui.toast('Keys: 1 hoe · 2 can · 3 seed · 4 sickle · 5 crate · N night · Q sell', true);
   },
 });
 
-if (isShot) {
-  view.pointer = { x: 470, y: 420 };
-  view.gardener = { x: 470, y: 452, facing: 1 };
-  ui.showToast(extra.toast ?? '');
-  ui.renderHint(extra.hint ?? '');
-  ui.renderStall(state, Boolean(extra.shop));
-} else {
-  placeGardener(view.hover);
-  ui.renderHint(world.hintFor(state, view.hover));
-}
+ui.initTools(state);
+ui.sync(state);
+ui.hint(ui.hintFor(state));
 
-document.addEventListener('click', (event) => {
-  const row = event.target.closest('#buy-list li');
-  if (!row) return;
-  const result = world.buySeed(state, row.dataset.seed);
-  ui.showToast(result.message);
-  ui.renderStall(state, view.shop);
-  refresh();
-});
-
-function placeGardener(tile) {
-  if (!tile) {
-    view.gardener = { x: 500, y: 452, facing: 1 };
-    return;
-  }
-  const pos = tilePos(tile.bedIndex, tile.row, tile.col);
-  const onRight = pos.x > 620;
-  view.gardener = {
-    x: pos.x + (onRight ? 48 : -48),
-    y: pos.y + 20,
-    facing: onRight ? -1 : 1,
-  };
-}
-
-function act(tile) {
-  const result = world.useTool(state, tile);
-  ui.showToast(result.message);
-  if (result.done) {
-    if (state.tool === 'can') view.heldWater = true;
-    if (result.sparkle || result.splash || result.picked) spawnAt(tile);
-  }
-  refresh();
-  if (state.tool === 'can') setTimeout(() => { view.heldWater = false; }, 900);
-}
-
-let sparkles = [];
-function spawnAt(tile) {
-  if (!tile) return;
-  const pos = tilePos(tile.bedIndex, tile.row, tile.col);
-  for (let i = 0; i < 10; i += 1) {
-    sparkles.push({
-      x: pos.x, y: pos.y,
-      vx: (Math.random() - 0.5) * 1.6,
-      vy: -1.2 - Math.random() * 1.4,
-      life: 1,
-    });
-  }
-}
-
-function goToSleep() {
-  const veil = document.getElementById('sleep-veil');
-  if (!veil || isShot) return;
-  veil.classList.add('night');
-  setTimeout(() => {
-    const result = world.sleep(state);
-    saveGame(state);
-    ui.showToast(result.message);
-    view.phase = 0.12;
-    veil.classList.remove('night');
-    refresh();
-  }, 780);
-}
-
-function refresh() {
-  ui.renderCalendar(state, phaseLabel(view.phase));
-  ui.renderPouch(state);
-  ui.renderCrate(state);
-  ui.renderBelt(state);
-  if (view.hover) refreshHint(view.hover);
-  view.tool = state.tool;
-}
-
-function refreshHint(tile) {
-  ui.renderHint(world.hintFor(state, tile));
-}
-
-function phaseLabel(phase) {
-  if (phase < 0.2) return 'Morning';
-  if (phase < 0.42) return 'Midday';
-  if (phase < 0.64) return 'Afternoon';
-  if (phase < 0.84) return 'Evening';
-  return 'Dusk';
-}
-
-let last = performance.now();
+let raf = 0;
 function frame(now) {
-  const dt = Math.min(64, now - last);
-  last = now;
   view.time = now;
-  if (!isShot) {
-    view.phase = (view.phase + dt * 0.000012) % 1;
-  }
+  if (view.phase < 0.72) view.phase += 0.000012 * 16;
+  if (view.heldWater > 0) view.heldWater = Math.max(0, view.heldWater - 0.004);
   drawScene(ctx, state, view);
-  drawSparkles();
-  requestAnimationFrame(frame);
+  raf = requestAnimationFrame(frame);
 }
+raf = requestAnimationFrame(frame);
 
-function drawSparkles() {
-  if (!sparkles.length) return;
-  for (const s of sparkles) {
-    s.x += s.vx;
-    s.y += s.vy;
-    s.vy += 0.04;
-    s.life -= 0.02;
-  }
-  sparkles = sparkles.filter((s) => s.life > 0);
-  ctx.save();
-  for (const s of sparkles) {
-    ctx.globalAlpha = Math.max(0, s.life);
-    ctx.fillStyle = '#fff3c4';
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
+window.addEventListener('beforeunload', () => saveGame(state));
+
+// A small hook so the screenshot harness can stage a morning without touching the rules.
+window.__hollow = {
+  state,
+  view,
+  stage(name) {
+    const shot = buildShot(name);
+    Object.assign(state, shot.state);
+    Object.assign(view, shot.view);
+    ui.sync(state);
+    ui.hint(shot.hint ?? ui.hintFor(state));
+    if (shot.toast) ui.toast(shot.toast, shot.ok ?? true);
+    drawScene(ctx, state, view);
+    return { day: state.day, season: state.season, gold: state.gold };
+  },
+  hitTile,
+  size: { w: VIEW_W, h: VIEW_H },
+};
+
+// A screenshot asks for its morning in the URL: index.html?shot=cover, ?shot=water, and so on.
+const asked = new URLSearchParams(window.location.search).get('shot');
+if (asked) {
+  window.__hollow.stage(asked);
 }
-
-refresh();
-ui.renderCalendar(state, phaseLabel(view.phase));
-requestAnimationFrame(frame);
-
-// A tiny hook so a screenshot run can read the state it captured.
-window.sundial = { state, view };

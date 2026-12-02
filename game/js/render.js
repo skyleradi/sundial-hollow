@@ -1,9 +1,12 @@
-// render.js — the view. It lays the garden out on a squashed ground plane, draws the
-// beds and every plant in depth order, then the gardener with the chosen tool in hand.
+// render.js — the view. It puts the garden on a squashed ground plane, draws the beds
+// and every plant in depth order, then the gardener with the chosen tool in hand.
 // Nothing here decides a rule; it only looks at the state and paints it.
 
-import { drawCottage, drawCrop, drawFence, drawFlower, drawSoil, drawStall, drawStone, drawTree, drawTuft, drawWateringCan, drawWell, shade } from './art.js';
-import { CROP_BY_ID } from './crops.js';
+import {
+  drawCottage, drawCrop, drawFence, drawFlower, drawSoil, drawStall, drawStone,
+  drawTree, drawTuft, drawWateringCan, drawWell, shade,
+} from './art.js';
+import { CROP_BY_ID, WEATHERS } from './crops.js';
 import { BED_COLS, BED_ROWS } from './state.js';
 
 export const VIEW_W = 1280;
@@ -25,16 +28,16 @@ export const LAYOUT = {
 };
 
 const SEASON_TINT = {
-  Spring: { grass: '#7fae5b', grassDark: '#639045', leaf: '#6fa04a', sky: ['#cfe8f2', '#f6f1d8'] },
-  Summer: { grass: '#7ba64a', grassDark: '#5f8736', leaf: '#5e9140', sky: ['#d8eef7', '#fbeccb'] },
-  Autumn: { grass: '#a49a4d', grassDark: '#847a38', leaf: '#b8823c', sky: ['#efdcbb', '#f8e2c2'] },
+  Spring: { grass: '#82b05e', grassDark: '#649247', leaf: '#6fa04a', sky: ['#cfe8f2', '#f8f2da'] },
+  Summer: { grass: '#7ca74b', grassDark: '#5f8837', leaf: '#5e9140', sky: ['#d8eef7', '#fbeccb'] },
+  Autumn: { grass: '#a59b4e', grassDark: '#857b39', leaf: '#b8823c', sky: ['#efdcbb', '#f8e2c2'] },
   Winter: { grass: '#9aa89a', grassDark: '#7c8b7e', leaf: '#8fa4a2', sky: ['#dbe6ee', '#f2f4f6'] },
 };
 
 let grassCache = null;
 let grassCacheKey = '';
 
-/** Tile centre in screen space, plus a small lift so plants stand on the soil. */
+/** Centre of one tile on screen, the point a plant is drawn from. */
 export function tilePos(bedIndex, row, col) {
   const bed = LAYOUT.beds[bedIndex];
   return {
@@ -50,23 +53,27 @@ export function hitTile(px, py) {
     const w = BED_COLS * LAYOUT.tileW;
     const h = BED_ROWS * LAYOUT.tileH;
     if (px < bed.x || px > bed.x + w || py < bed.y || py > bed.y + h) continue;
-    const col = Math.floor((px - bed.x) / LAYOUT.tileW);
-    const row = Math.floor((py - bed.y) / LAYOUT.tileH);
-    return { bedIndex: b, row, col };
+    return {
+      bedIndex: b,
+      row: Math.floor((py - bed.y) / LAYOUT.tileH),
+      col: Math.floor((px - bed.x) / LAYOUT.tileW),
+    };
   }
   return null;
 }
 
 export function inWell(px, py) {
-  return Math.hypot(px - LAYOUT.well.x, py - LAYOUT.well.y) < 52;
+  return Math.hypot(px - LAYOUT.well.x, py - LAYOUT.well.y) < 46;
 }
 
 export function inStall(px, py) {
-  return px > LAYOUT.stall.x - 60 && px < LAYOUT.stall.x + 60 && py > LAYOUT.stall.y - 80 && py < LAYOUT.stall.y + 24;
+  const { x, y } = LAYOUT.stall;
+  return px > x - 74 && px < x + 74 && py > y - 104 && py < y + 12;
 }
 
-function grassFor(kind, season, w, h) {
-  const key = `${kind}-${season}-${w}x${h}`;
+/** The grass is drawn once into a canvas of its own, then reused every frame. */
+function grassFor(season, w, h) {
+  const key = `${season}-${w}x${h}`;
   if (grassCache && grassCacheKey === key) return grassCache;
   const tint = SEASON_TINT[season] ?? SEASON_TINT.Spring;
   const canvas = document.createElement('canvas');
@@ -74,26 +81,24 @@ function grassFor(kind, season, w, h) {
   canvas.height = h;
   const g = canvas.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, shade(tint.grass, 8));
+  grad.addColorStop(0, shade(tint.grass, 10));
   grad.addColorStop(0.55, tint.grass);
   grad.addColorStop(1, tint.grassDark);
   g.fillStyle = grad;
   g.fillRect(0, 0, w, h);
   let seed = 7;
   const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
   };
-  for (let i = 0; i < 1500; i += 1) {
+  for (let i = 0; i < 900; i += 1) {
     const x = rnd() * w;
     const y = rnd() * h;
-    g.strokeStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(30,45,15,0.12)';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + (rnd() - 0.5) * 3, y - 2 - rnd() * 3);
-    g.stroke();
+    g.globalAlpha = 0.05 + rnd() * 0.08;
+    g.fillStyle = rnd() > 0.5 ? '#ffffff' : '#20361a';
+    g.fillRect(x, y, 2 + rnd() * 5, 1.4);
   }
+  g.globalAlpha = 1;
   grassCache = canvas;
   grassCacheKey = key;
   return canvas;
@@ -101,273 +106,231 @@ function grassFor(kind, season, w, h) {
 
 function drawSky(ctx, season, phase, time) {
   const tint = SEASON_TINT[season] ?? SEASON_TINT.Spring;
-  const [top, bottom] = tint.sky;
   const sky = ctx.createLinearGradient(0, 0, 0, LAYOUT.horizon + 60);
-  sky.addColorStop(0, top);
-  sky.addColorStop(1, bottom);
+  sky.addColorStop(0, tint.sky[0]);
+  sky.addColorStop(1, tint.sky[1]);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, VIEW_W, LAYOUT.horizon + 60);
 
-  // sun, low and warm, sliding with the hour
-  const sunX = 200 + phase * 900;
-  const sunY = 96 + Math.sin(phase * Math.PI) * -30 + 30;
-  const glow = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 150);
-  glow.addColorStop(0, 'rgba(255, 244, 210, 0.95)');
-  glow.addColorStop(0.25, 'rgba(255, 226, 158, 0.45)');
-  glow.addColorStop(1, 'rgba(255, 226, 158, 0)');
+  const sunX = 180 + phase * 920;
+  const sunY = 150 - Math.sin(phase * Math.PI) * 96;
+  const glow = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 130);
+  glow.addColorStop(0, 'rgba(255, 244, 198, 0.95)');
+  glow.addColorStop(0.35, 'rgba(255, 234, 170, 0.32)');
+  glow.addColorStop(1, 'rgba(255, 234, 170, 0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(sunX - 160, sunY - 160, 320, 320);
-  ctx.fillStyle = '#fff6d8';
   ctx.beginPath();
-  ctx.arc(sunX, sunY, 22, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, 130, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff6cf';
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 26, 0, Math.PI * 2);
   ctx.fill();
 
-  // soft cloud bands
-  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
   for (let i = 0; i < 4; i += 1) {
-    const cx = ((time * 0.004 + i * 320) % (VIEW_W + 400)) - 200;
-    const cy = 60 + i * 26;
-    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.55)';
+    const cx = 260 + i * 260 + Math.sin(time * 0.00012 + i) * 18;
+    const cy = 74 + (i % 2) * 34;
+    const s = 0.8 + (i % 3) * 0.22;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 110, 20, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + 70, cy + 8, 80, 15, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 52 * s, 15 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 30 * s, cy - 8 * s, 34 * s, 13 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - 34 * s, cy - 5 * s, 28 * s, 11 * s, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.globalAlpha = 1;
 }
 
 function drawHedge(ctx, season, time) {
   const tint = SEASON_TINT[season] ?? SEASON_TINT.Spring;
-  ctx.fillStyle = shade(tint.leaf, -26);
+  ctx.fillStyle = shade(tint.grassDark, -18);
   ctx.beginPath();
-  ctx.moveTo(0, LAYOUT.horizon + 8);
+  ctx.moveTo(0, LAYOUT.horizon + 4);
   for (let x = 0; x <= VIEW_W; x += 40) {
-    ctx.quadraticCurveTo(x + 20, LAYOUT.horizon - 26 - ((x / 40) % 3) * 9, x + 40, LAYOUT.horizon + 6);
+    const y = LAYOUT.horizon - 6 + Math.sin(x * 0.013) * 6;
+    ctx.lineTo(x, y);
   }
-  ctx.lineTo(VIEW_W, LAYOUT.horizon + 40);
-  ctx.lineTo(0, LAYOUT.horizon + 40);
+  ctx.lineTo(VIEW_W, LAYOUT.horizon + 30);
+  ctx.lineTo(0, LAYOUT.horizon + 30);
   ctx.closePath();
   ctx.fill();
-
-  const trees = [
-    { x: 60, s: 0.9 }, { x: 210, s: 0.72 }, { x: 430, s: 0.6 },
-    { x: 560, s: 0.66 }, { x: 760, s: 0.58 }, { x: 900, s: 0.78 }, { x: 1180, s: 0.95 },
-  ];
-  for (const tree of trees) drawTree(ctx, tree.x, LAYOUT.horizon + 34, tree.s, tint.leaf, time);
+  for (let i = 0; i < 15; i += 1) {
+    const x = 30 + i * 88;
+    drawTree(ctx, x, LAYOUT.horizon + 12, 0.42 + (i % 3) * 0.06, shade(tint.leaf, -22), time);
+  }
 }
 
 function drawPath(ctx, season) {
-  const tint = SEASON_TINT[season];
-  const stones = [
-    [700, 640], [742, 612], [784, 588], [836, 566], [890, 548], [950, 534], [1010, 528],
-    [660, 668], [610, 690],
-  ];
-  for (const [x, y] of stones) drawStone(ctx, x, y, 20, shade(tint.grassDark, 34));
-  ctx.globalAlpha = 0.25;
-  ctx.fillStyle = shade(tint.grassDark, 20);
-  ctx.beginPath();
-  ctx.ellipse(840, 600, 170, 70, -0.12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+  const tint = SEASON_TINT[season] ?? SEASON_TINT.Spring;
+  for (let i = 0; i < 9; i += 1) {
+    const t = i / 8;
+    const x = 560 + Math.sin(t * 3) * 26 + t * 12;
+    const y = 300 + t * 400;
+    drawStone(ctx, x, y, 13 - t * 3, shade(tint.grassDark, 26));
+  }
 }
 
+/** The wooden frame around a bed, drawn before its soil. */
 function drawBedFrame(ctx, bed, season) {
+  const tint = SEASON_TINT[season] ?? SEASON_TINT.Spring;
   const w = BED_COLS * LAYOUT.tileW;
   const h = BED_ROWS * LAYOUT.tileH;
-  const tint = SEASON_TINT[season];
-  ctx.save();
-  ctx.globalAlpha = 0.28;
-  ctx.fillStyle = '#1f2d10';
+  ctx.fillStyle = 'rgba(46, 30, 14, 0.18)';
   ctx.beginPath();
-  ctx.ellipse(bed.x + w / 2, bed.y + h + 8, w * 0.56, 16, 0, 0, Math.PI * 2);
+  ctx.roundRect(bed.x - 7, bed.y - 5, w + 14, h + 14, 8);
   ctx.fill();
-  ctx.restore();
-
-  // timber edging
-  ctx.fillStyle = shade('#6b4a2a', -4);
+  ctx.fillStyle = '#a97d45';
   ctx.beginPath();
-  ctx.roundRect(bed.x - 7, bed.y - 7, w + 14, h + 14, 5);
+  ctx.roundRect(bed.x - 6, bed.y - 4, w + 12, h + 10, 6);
   ctx.fill();
-  ctx.fillStyle = shade(tint.grassDark, -8);
-  ctx.beginPath();
-  ctx.roundRect(bed.x - 4, bed.y - 4, w + 8, h + 8, 4);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(50, 32, 14, 0.55)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = '#7d5c31';
+  ctx.lineWidth = 1.6;
   ctx.stroke();
+  ctx.fillStyle = shade(tint.grassDark, -14);
+  ctx.beginPath();
+  ctx.roundRect(bed.x - 2, bed.y - 1, w + 4, h + 4, 4);
+  ctx.fill();
 }
 
-/** The gardener: straw hat, apron, boots, and the tool held out toward the beds. */
+/** The gardener: boots, apron, arms and the tool in hand, turned to the bed. */
 function drawGardener(ctx, x, y, tool, facing, time) {
-  const bob = Math.sin(time * 0.003) * 1.4;
+  const bob = Math.sin(time * 0.002) * 0.8;
   ctx.save();
   ctx.translate(x, y + bob);
   ctx.scale(facing, 1);
-  ctx.globalAlpha = 0.26;
-  ctx.fillStyle = '#1c2a10';
+  ctx.fillStyle = 'rgba(40, 27, 12, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(0, 2, 20, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 2, 16, 5, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 1;
-  // boots and legs
-  ctx.fillStyle = '#4a3623';
+  ctx.fillStyle = '#5b4630';
+  ctx.fillRect(-7, -12, 6, 13);
+  ctx.fillRect(2, -12, 6, 13);
+  ctx.fillStyle = '#7c5a3a';
   ctx.beginPath();
-  ctx.roundRect(-9, -18, 8, 19, 3);
-  ctx.roundRect(2, -18, 8, 19, 3);
+  ctx.roundRect(-9, -40, 19, 30, 5);
   ctx.fill();
-  // apron
-  ctx.fillStyle = '#d9c49a';
+  ctx.fillStyle = '#e8d9b4';
+  ctx.beginPath();
+  ctx.roundRect(-7, -32, 15, 20, 4);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(122, 90, 54, 0.5)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-7, -26);
+  ctx.lineTo(8, -26);
+  ctx.stroke();
+  ctx.fillStyle = '#c98f6b';
+  ctx.beginPath();
+  ctx.arc(0, -46, 8.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#3d2a1c';
+  ctx.beginPath();
+  ctx.arc(2, -47, 1.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d9b970';
+  ctx.beginPath();
+  ctx.ellipse(0, -50, 15, 5.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(0, -55, 8.4, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#b9974f';
+  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(-14, -50);
   ctx.lineTo(14, -50);
-  ctx.lineTo(17, -16);
-  ctx.lineTo(-17, -16);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#a89066';
-  ctx.lineWidth = 1.1;
   ctx.stroke();
-  // shirt
-  ctx.fillStyle = '#7f8f5c';
+  // the arm and the tool it holds
+  ctx.strokeStyle = '#c98f6b';
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.roundRect(-15, -62, 30, 16, 5);
-  ctx.fill();
-  // arms
-  ctx.strokeStyle = '#c9a flood';
-  ctx.strokeStyle = '#caa47c';
-  ctx.lineWidth = 5;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(10, -54);
-  ctx.quadraticCurveTo(24, -46, 28, -34);
+  ctx.moveTo(6, -34);
+  ctx.lineTo(16, -28);
   ctx.stroke();
-  // head and hat
-  ctx.fillStyle = '#e2b98c';
-  ctx.beginPath();
-  ctx.arc(0, -68, 10, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#d7b26a';
-  ctx.beginPath();
-  ctx.ellipse(0, -74, 21, 6.4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(0, -79, 11, 7.6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#a5822f';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.ellipse(0, -75, 21, 6.2, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // the tool in hand, outside the mirror so its shape stays readable
-  const hand = { x: x + 26 * facing, y: y - 32 + bob };
-  if (tool === 'can') drawWateringCan(ctx, hand.x, hand.y, 0.45 * facing, 0.85);
-  else if (tool === 'hoe') {
-    ctx.save();
-    ctx.translate(hand.x, hand.y);
-    ctx.rotate(0.5 * facing);
-    ctx.strokeStyle = '#8a5a2b';
+  if (tool === 'can') {
+    drawWateringCan(ctx, 20, -26, 0.1, 0.85);
+  } else if (tool === 'hoe') {
+    ctx.strokeStyle = '#8a6236';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(0, 14);
-    ctx.lineTo(0, -22);
+    ctx.moveTo(18, -30);
+    ctx.lineTo(28, -6);
     ctx.stroke();
-    ctx.fillStyle = '#8f9aa0';
+    ctx.fillStyle = '#9aa2a8';
     ctx.beginPath();
-    ctx.roundRect(-3, -30, 12 * facing, 9, 2);
+    ctx.moveTo(26, -8);
+    ctx.lineTo(35, -10);
+    ctx.lineTo(34, -3);
+    ctx.lineTo(27, -2);
+    ctx.closePath();
     ctx.fill();
-    ctx.restore();
   } else if (tool === 'sickle') {
-    ctx.save();
-    ctx.translate(hand.x, hand.y);
-    ctx.strokeStyle = '#6d4a24';
+    ctx.strokeStyle = '#8a6236';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(18, -30);
+    ctx.lineTo(26, -10);
+    ctx.stroke();
+    ctx.strokeStyle = '#cfd4d8';
     ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(0, 12);
-    ctx.lineTo(0, -6);
+    ctx.arc(26, -10, 9, Math.PI * 1.15, Math.PI * 1.95);
     ctx.stroke();
-    ctx.strokeStyle = '#cfd8dc';
-    ctx.lineWidth = 2.8;
+  } else {
+    ctx.fillStyle = '#c8a76a';
     ctx.beginPath();
-    ctx.arc(0, -6, 9, 0, Math.PI * 1.1);
-    ctx.stroke();
-    ctx.restore();
-  } else if (tool === 'seed') {
-    ctx.fillStyle = '#b98a52';
-    ctx.beginPath();
-    ctx.ellipse(hand.x, hand.y + 2, 8, 9.4, 0.2, 0, Math.PI * 2);
+    ctx.roundRect(14, -28, 12, 12, 3);
     ctx.fill();
-    ctx.strokeStyle = '#7c5527';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = '#8a6a3a';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
   }
+  ctx.restore();
 }
 
-/** Rain streaks over the whole garden, plus splash rings on the beds. */
-function drawRain(ctx, time, intensity = 1) {
+function drawRain(ctx, time, strength) {
   ctx.save();
-  ctx.strokeStyle = 'rgba(206, 232, 240, 0.55)';
+  ctx.strokeStyle = `rgba(196, 226, 240, ${0.42 * strength + 0.1})`;
   ctx.lineWidth = 1.2;
-  for (let i = 0; i < 150 * intensity; i += 1) {
-    const x = ((i * 97 + time * 0.28) % (VIEW_W + 40)) - 20;
-    const y = ((i * 61 + time * 0.9) % (VIEW_H + 60)) - 30;
+  for (let i = 0; i < 90 * strength + 20; i += 1) {
+    const x = ((i * 137 + time * 0.06) % VIEW_W);
+    const y = ((i * 271 + time * 0.42) % (VIEW_H + 60)) - 30;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x - 3, y + 16);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(220, 240, 246, 0.4)';
-  for (let i = 0; i < 12; i += 1) {
-    const phase = (time * 0.002 + i * 0.37) % 1;
-    const x = 320 + ((i * 137) % 700);
-    const y = 400 + ((i * 71) % 240);
-    ctx.beginPath();
-    ctx.ellipse(x, y, 4 + phase * 12, 1.6 + phase * 4, 0, 0, Math.PI * 2);
+    ctx.lineTo(x - 3, y + 13 + (i % 4));
     ctx.stroke();
   }
   ctx.restore();
 }
 
-/** Warm evening wash or cold dawn wash, mixed by the hour of the day. */
 function drawDaylight(ctx, phase) {
-  // phase 0 = sunrise, 0.5 = noon, 1 = nightfall
-  const warmth = 1 - Math.abs(phase - 0.35) * 1.5;
-  ctx.save();
-  ctx.globalCompositeOperation = 'overlay';
-  ctx.fillStyle = `rgba(255, 180, 90, ${Math.max(0, warmth) * 0.12})`;
+  const top = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  let tint = null;
+  if (phase < 0.16) tint = ['rgba(92, 96, 150, 0.30)', 'rgba(60, 60, 110, 0.16)'];
+  else if (phase > 0.78) tint = ['rgba(228, 150, 88, 0.26)', 'rgba(120, 60, 40, 0.22)'];
+  if (!tint) return;
+  top.addColorStop(0, tint[0]);
+  top.addColorStop(1, tint[1]);
+  ctx.fillStyle = top;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  ctx.globalCompositeOperation = 'source-over';
-  if (phase > 0.82) {
-    const dusk = (phase - 0.82) / 0.18;
-    ctx.fillStyle = `rgba(28, 34, 66, ${dusk * 0.35})`;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  }
-  ctx.restore();
 }
 
-/**
- * Paints one frame.
- * view = { time, phase, pointer, hover, hoverBed, tool, walking, heldWater, message }
- */
+/** Paint one frame: sky, meadow, beds, standing pieces, weather and light. */
 export function drawScene(ctx, state, view) {
   const { time, phase } = view;
-  const tint = SEASON_TINT[state.season];
+  const tint = SEASON_TINT[state.season] ?? SEASON_TINT.Spring;
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
   drawSky(ctx, state.season, phase, time);
   drawHedge(ctx, state.season, time);
 
-  const ground = grassFor('field', state.season, VIEW_W, VIEW_H - LAYOUT.horizon + 20);
-  ctx.drawImage(ground, 0, LAYOUT.horizon - 10);
+  const ground = grassFor(state.season, VIEW_W, VIEW_H - LAYOUT.horizon + 30);
+  ctx.drawImage(ground, 0, LAYOUT.horizon - 12);
   drawPath(ctx, state.season);
   drawFence(ctx, 866, 1272, 318, '#efe0bd');
 
-  // beds, in the order they sit on the ground
   const bedSort = LAYOUT.beds.map((bed, i) => ({ bed, i })).sort((a, b) => a.bed.y - b.bed.y);
   for (const { bed, i } of bedSort) {
     drawBedFrame(ctx, bed, state.season);
-    const tiles = state.beds[i].tiles;
-    for (const tile of tiles) {
+    for (const tile of state.beds[i].tiles) {
       const pos = tilePos(i, tile.row, tile.col);
       if (tile.tilled) drawSoil(ctx, pos.x, pos.y, LAYOUT.tileW - 5, LAYOUT.tileH - 4, tile.water);
       if (tile.crop) {
@@ -377,45 +340,39 @@ export function drawScene(ctx, state, view) {
     }
   }
 
-  // standing pieces, sorted with the gardener by their base line
   const props = [
     { y: LAYOUT.well.y, paint: () => drawWell(ctx, LAYOUT.well.x, LAYOUT.well.y, 1.12) },
-    { y: LAYOUT.stall.y, paint: () => drawStall(ctx, LAYOUT.stall.x, LAYOUT.stall.y, 1.32) },
-    { y: LAYOUT.cottage.y + 4, paint: () => drawCottage(ctx, LAYOUT.cottage.x, LAYOUT.cottage.y, 1.05) },
+    { y: LAYOUT.stall.y, paint: () => drawStall(ctx, LAYOUT.stall.x, LAYOUT.stall.y, 1.28) },
+    { y: LAYOUT.cottage.y + 4, paint: () => drawCottage(ctx, LAYOUT.cottage.x, LAYOUT.cottage.y, 1.02) },
     { y: 336, paint: () => drawTree(ctx, 872, 336, 0.78, shade(tint.leaf, -6), time) },
     { y: 328, paint: () => drawTree(ctx, 1214, 328, 1.02, tint.leaf, time) },
     { y: 470, paint: () => drawTree(ctx, 1252, 470, 0.84, shade(tint.leaf, -10), time) },
   ];
-
   if (view.gardener) {
     const g = view.gardener;
-    props.push({
-      y: g.y,
-      paint: () => drawGardener(ctx, g.x, g.y, view.tool, g.facing, time),
-    });
+    props.push({ y: g.y, paint: () => drawGardener(ctx, g.x, g.y, view.tool, g.facing, time) });
   }
   props.sort((a, b) => a.y - b.y);
   for (const prop of props) prop.paint();
 
-  // loose tufts for texture
   for (let i = 0; i < 26; i += 1) {
     const x = 40 + ((i * 197) % (VIEW_W - 80));
     const y = 300 + ((i * 89) % 380);
-    if (x > 260 && x < 900 && y > 330 && y < 580) continue;
+    if (x > 270 && x < 870 && y > 300 && y < 560) continue;
     drawTuft(ctx, x, y, 6 + (i % 3) * 3, shade(tint.grassDark, -12));
   }
   const blooms = ['#f0d7e2', '#f6e6a8', '#e8b6a0', '#dfe4f2'];
   for (let i = 0; i < 14; i += 1) {
     const x = 40 + ((i * 263) % 1180);
     const y = 340 + ((i * 151) % 340);
-    if (x > 270 && x < 870 && y > 320 && y < 580) continue;
+    if (x > 270 && x < 870 && y > 300 && y < 560) continue;
     drawFlower(ctx, x, y, blooms[i % blooms.length], 1 + (i % 2) * 0.25);
   }
 
   if (view.hover) {
     const pos = tilePos(view.hover.bedIndex, view.hover.row, view.hover.col);
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 245, 214, 0.9)';
+    ctx.strokeStyle = 'rgba(255, 246, 214, 0.92)';
     ctx.lineWidth = 2;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -424,17 +381,23 @@ export function drawScene(ctx, state, view) {
     ctx.restore();
   }
 
+  const weather = WEATHERS[state.weather] ?? WEATHERS.clear;
   if (state.weather === 'rain') drawRain(ctx, time, 1);
-  else if (state.weather === 'cloudy') drawRain(ctx, time, 0.18);
+  else if (state.weather === 'cloudy') drawRain(ctx, time, 0.16);
 
   drawDaylight(ctx, phase);
 
-  if (view.heldWater > 0) {
+  if (weather.light > 0) {
+    ctx.fillStyle = `rgba(70, 84, 96, ${weather.light * 0.5})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+
+  if (view.heldWater > 0 && view.pointer) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(182, 226, 236, 0.85)';
+    ctx.strokeStyle = 'rgba(186, 228, 238, 0.9)';
     ctx.lineWidth = 2;
     for (let i = 0; i < 9; i += 1) {
-      const t = ((time * 0.004 + i * 0.11) % 1);
+      const t = (time * 0.004 + i * 0.11) % 1;
       ctx.globalAlpha = 1 - t;
       ctx.beginPath();
       ctx.arc(view.pointer.x + (i - 4) * 3, view.pointer.y + 8 - t * 26, 2 + t * 3, 0, Math.PI * 2);

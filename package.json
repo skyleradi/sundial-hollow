@@ -1,0 +1,8 @@
+{
+  "name": "sundial-hollow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A small gardening life for the browser: four beds, five tools, four seasons.",
+  "license": "MIT"
+}

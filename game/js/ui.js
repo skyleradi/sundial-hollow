@@ -1,188 +1,138 @@
-// ui.js — the parchment layer. It reads the game state and writes the calendar, the
-// seed pouch, the harvest crate, the coin total and the tool belt. Nothing else.
+// ui.js — the paper beside the drawing: calendar, purse, seed pouch, toolbelt and the
+// one line the garden says back. Every function here reads the state and writes DOM.
 
 import { drawToolGlyph } from './art.js';
-import { CROP_BY_ID, DAYS_IN_SEASON, FESTIVALS, SEASONS } from './crops.js';
-import { stallList } from './world.js';
+import { CROP_BY_ID, DAYS_IN_SEASON, FESTIVALS, SEASON_GOALS, SEASONS, WEATHERS, cropsForSeason } from './crops.js';
+import { crateValue } from './state.js';
+import { crateList, stallList } from './world.js';
 
-const TOOLS = [
-  { id: 'hoe', label: 'Hoe', key: '1' },
-  { id: 'can', label: 'Can', key: '2' },
-  { id: 'seed', label: 'Seed', key: '3' },
-  { id: 'sickle', label: 'Sickle', key: '4' },
-  { id: 'crate', label: 'Crate', key: '5' },
-];
+const el = (id) => document.getElementById(id);
 
-const el = {};
+let toastTimer = null;
+let builtFor = { season: null, day: 0, seeds: 0, tool: null };
 
-export function bindUi() {
-  el.seasonName = document.getElementById('season-name');
-  el.yearLabel = document.getElementById('year-label');
-  el.dayGrid = document.getElementById('day-grid');
-  el.weather = document.getElementById('weather-label');
-  el.clock = document.getElementById('clock-label');
-  el.seedList = document.getElementById('seed-list');
-  el.harvestList = document.getElementById('harvest-list');
-  el.coin = document.getElementById('coin-total');
-  el.belt = document.getElementById('tool-belt');
-  el.hint = document.getElementById('hint-text');
-  el.toast = document.getElementById('toast-line');
-  buildBelt();
-}
-
-function buildBelt() {
-  el.belt.innerHTML = '';
-  for (const tool of TOOLS) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'tool';
-    button.dataset.tool = tool.id;
-    const canvas = document.createElement('canvas');
-    canvas.width = 60;
-    canvas.height = 51;
-    drawToolGlyph(canvas.getContext('2d'), tool.id, 60, 51);
-    const name = document.createElement('span');
-    name.textContent = tool.label;
-    const key = document.createElement('span');
-    key.className = 'key';
-    key.textContent = tool.key;
-    button.append(canvas, name, key);
-    el.belt.append(button);
-  }
-}
-
-export function onToolClick(handler) {
-  el.belt.addEventListener('click', (event) => {
-    const button = event.target.closest('.tool');
-    if (button) handler(button.dataset.tool);
-  });
-}
-
-export function renderCalendar(state, phaseLabel) {
-  el.seasonName.textContent = state.season;
-  el.yearLabel.textContent = `Year ${state.year}`;
-  const festival = FESTIVALS[state.season];
-  const cells = [];
-  for (let day = 1; day <= DAYS_IN_SEASON; day += 1) {
-    const li = document.createElement('li');
-    li.textContent = String(day);
-    if (day < state.day) li.className = 'past';
-    if (day === state.day) li.className = 'today';
-    if (festival && day === festival.day && day !== state.day) li.classList.add('festival');
-    cells.push(li);
-  }
-  el.dayGrid.replaceChildren(...cells);
-  el.weather.textContent = state.weather === 'rain' ? 'Rain' : state.weather === 'cloudy' ? 'Cloud' : 'Clear';
-  el.weather.className = state.weather === 'rain' ? 'rain' : '';
-  el.clock.textContent = phaseLabel;
-}
-
-export function renderPouch(state) {
-  const ids = Object.keys(state.seeds).filter((id) => state.seeds[id] > 0);
-  const rows = ids.map((id) => {
-    const crop = CROP_BY_ID.get(id);
-    const li = document.createElement('li');
-    if (crop.season !== state.season) li.classList.add('empty');
-    if (id === state.chosenSeed) li.style.outline = '1px solid rgba(79,107,58,0.5)';
-    const swatch = document.createElement('span');
-    swatch.className = 'swatch';
-    swatch.style.background = crop.fruit;
-    const name = document.createElement('span');
-    name.textContent = crop.name;
-    const count = document.createElement('span');
-    count.className = 'count';
-    count.textContent = `x${state.seeds[id]}`;
-    li.append(swatch, name, count);
-    return li;
-  });
-  if (!rows.length) {
-    const li = document.createElement('li');
-    li.className = 'empty';
-    li.textContent = 'No seeds — buy some at the stall.';
-    rows.push(li);
-  }
-  el.seedList.replaceChildren(...rows);
-}
-
-export function renderCrate(state) {
-  const ids = Object.keys(state.harvest).filter((id) => state.harvest[id] > 0);
-  const rows = ids.map((id) => {
-    const crop = CROP_BY_ID.get(id);
-    const li = document.createElement('li');
-    const swatch = document.createElement('span');
-    swatch.className = 'swatch';
-    swatch.style.background = crop.fruit;
-    const name = document.createElement('span');
-    name.textContent = crop.name;
-    const count = document.createElement('span');
-    count.className = 'count';
-    count.textContent = `x${state.harvest[id]}`;
-    li.append(swatch, name, count);
-    return li;
-  });
-  if (!rows.length) {
-    const li = document.createElement('li');
-    li.className = 'empty';
-    li.textContent = 'Nothing picked yet.';
-    rows.push(li);
-  }
-  el.harvestList.replaceChildren(...rows);
-  el.coin.textContent = String(state.gold);
-}
-
-export function renderBelt(state) {
-  for (const button of el.belt.querySelectorAll('.tool')) {
-    button.classList.toggle('chosen', button.dataset.tool === state.tool);
-  }
-}
-
-export function renderHint(html) {
-  el.hint.innerHTML = html;
-}
-
-let toastTimer = 0;
-export function showToast(message) {
-  el.toast.textContent = message;
-  el.toast.classList.add('show');
+/** Write one line into the dark strip above the beds. */
+export function toast(message, ok = true) {
+  const node = el('toast-line');
+  if (!node) return;
+  node.textContent = message;
+  node.classList.toggle('bad', !ok);
+  node.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2400);
+  toastTimer = setTimeout(() => node.classList.remove('show'), 2600);
 }
 
-/** A small shop card over the garden when the player stands at the stall. */
-export function renderStall(state, isOpen) {
-  let card = document.getElementById('buy-card');
-  if (!card) {
-    card = document.createElement('section');
-    card.id = 'buy-card';
-    card.className = 'panel';
-    card.innerHTML = '<h2>Seed stall</h2><ul id="buy-list"></ul>';
-    document.getElementById('stage').append(card);
+export function hint(text) {
+  const node = el('hint-text');
+  if (node) node.textContent = text;
+}
+
+/** The default line, chosen from what is actually in the garden. */
+export function hintFor(state) {
+  const ripe = state.beds.flatMap((bed) => bed.tiles).filter((tile) => tile.crop && tile.crop.stage === 4).length;
+  const dry = state.beds.flatMap((bed) => bed.tiles).filter((tile) => tile.tilled && tile.water === 0).length;
+  if (ripe > 0) return `${ripe} square${ripe === 1 ? '' : 's'} ready to cut — sickle, then the stall.`;
+  if (dry > 0) return `${dry} watered square${dry === 1 ? ' needs' : 's need'} a drink before nightfall.`;
+  if (state.energy < 12) return 'You are nearly spent. The cottage door is open.';
+  if (crateValue(state) > 0) return 'The crate has something in it — the stall counter will buy it.';
+  return 'Till a square, sow a seed, water it. A crop only grows on a night it drank.';
+}
+
+function buildCalendar(state) {
+  const grid = el('day-grid');
+  if (!grid) return;
+  grid.textContent = '';
+  const fair = FESTIVALS[state.season];
+  for (let day = 1; day <= DAYS_IN_SEASON; day += 1) {
+    const cell = document.createElement('i');
+    cell.textContent = String(day);
+    if (day < state.day) cell.className = 'past';
+    if (day === state.day) cell.className = 'today';
+    if (fair && fair.day === day) cell.classList.add('fair');
+    grid.appendChild(cell);
   }
-  card.classList.toggle('open', isOpen);
-  if (!isOpen) return;
-  const list = card.querySelector('#buy-list');
-  const rows = stallList(state).map(({ crop, price, affordable }) => {
-    const li = document.createElement('li');
-    const swatch = document.createElement('span');
-    swatch.className = 'swatch';
-    swatch.style.background = crop.fruit;
-    const name = document.createElement('span');
-    name.textContent = `${crop.name} · ${crop.days}d`;
-    const cost = document.createElement('span');
-    cost.className = 'buy-price';
-    cost.textContent = `${price}`;
-    cost.style.opacity = affordable ? '1' : '0.4';
-    const key = document.createElement('span');
-    key.className = 'buy-key';
-    key.textContent = 'buy';
-    li.append(swatch, name, cost, key);
-    li.dataset.seed = crop.id;
-    li.style.cursor = 'pointer';
-    return li;
-  });
-  list.replaceChildren(...rows);
 }
 
-export function renderedSeason() {
-  return SEASONS;
+function buildSeeds(state) {
+  const list = el('seed-list');
+  if (!list) return;
+  list.textContent = '';
+  for (const crop of cropsForSeason(state.season)) {
+    const held = state.seeds[crop.id] ?? 0;
+    const li = document.createElement('li');
+    li.dataset.crop = crop.id;
+    if (held <= 0) li.classList.add('empty');
+    if (state.chosen === crop.id) li.classList.add('chosen');
+    const pip = document.createElement('span');
+    pip.className = 'pip';
+    pip.style.background = crop.fruit;
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = crop.name;
+    const count = document.createElement('span');
+    count.className = 'count';
+    count.textContent = held > 0 ? `× ${held}` : `${crop.seedCost} m`;
+    li.append(pip, name, count);
+    li.title = held > 0 ? `${crop.note}` : `${crop.note} Click to buy one for ${crop.seedCost} marks.`;
+    list.appendChild(li);
+  }
 }
+
+function paintGlyphs(state) {
+  for (const slot of document.querySelectorAll('#toolbelt .slot')) {
+    const canvas = slot.querySelector('canvas');
+    if (canvas) drawToolGlyph(canvas.getContext('2d'), slot.dataset.tool, 34, 34);
+    slot.classList.toggle('active', slot.dataset.tool === state.tool);
+  }
+}
+
+/** Bring the whole HUD up to date. Cheap parts run every frame, lists only on change. */
+export function sync(state) {
+  const seasonLabel = el('season-label');
+  if (seasonLabel) seasonLabel.textContent = state.season;
+  const yearLabel = el('year-label');
+  if (yearLabel) yearLabel.textContent = `Year ${state.year}`;
+  const dayLabel = el('day-label');
+  if (dayLabel) dayLabel.textContent = `Day ${state.day} / ${DAYS_IN_SEASON}`;
+  const weather = el('weather-label');
+  if (weather) weather.textContent = (WEATHERS[state.weather] ?? WEATHERS.clear).label;
+  const almanac = el('almanac');
+  if (almanac) almanac.textContent = SEASON_GOALS[state.season] ?? '';
+  const gold = el('gold');
+  if (gold) gold.textContent = String(state.gold);
+  const crate = el('crate-value');
+  if (crate) crate.textContent = String(crateValue(state));
+
+  const energyFill = el('energy-fill');
+  if (energyFill) energyFill.style.width = `${Math.max(0, Math.min(1, state.energy / state.energyMax)) * 100}%`;
+  const energyLabel = el('energy-label');
+  if (energyLabel) energyLabel.textContent = `${state.energy}`;
+  const canFill = el('can-fill');
+  if (canFill) canFill.style.width = `${Math.max(0, Math.min(1, state.can / state.canMax)) * 100}%`;
+  const canLabel = el('can-label');
+  if (canLabel) canLabel.textContent = `${state.can}/${state.canMax}`;
+
+  const seedKey = cropsForSeason(state.season).map((crop) => state.seeds[crop.id] ?? 0).join(',');
+  if (builtFor.season !== state.season || builtFor.day !== state.day) {
+    buildCalendar(state);
+    buildSeeds(state);
+    builtFor = { season: state.season, day: state.day, seeds: seedKey, tool: state.tool };
+  } else if (builtFor.seeds !== seedKey) {
+    buildSeeds(state);
+    builtFor.seeds = seedKey;
+  } else if (state.chosen && state.chosen !== builtFor.chosen) {
+    buildSeeds(state);
+  }
+  builtFor.chosen = state.chosen;
+  if (builtFor.tool !== state.tool) {
+    paintGlyphs(state);
+    builtFor.tool = state.tool;
+  }
+}
+
+/** Draw the tool glyphs once, before the first frame. */
+export function initTools(state) {
+  paintGlyphs(state);
+}
+
+export { SEASONS, crateList, stallList };

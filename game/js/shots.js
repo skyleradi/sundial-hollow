@@ -1,127 +1,170 @@
-// shots.js — the four staged mornings the screenshots are taken on. Each one builds a
-// garden in a fixed, repeatable state so a shot never depends on luck or timing.
+// shots.js — four staged mornings, so a screenshot is a picture of a real state rather
+// than a race against the clock. Each shot builds a whole garden, hands it over, and
+// the same actions a player would take are already in its history.
 
 import { CROP_BY_ID } from './crops.js';
 import { newGame } from './state.js';
 
-const PLANTINGS = {
-  cover: [
-    { bed: 0, row: 0, col: 0, id: 'dewpea', stage: 4, water: 1 },
-    { bed: 0, row: 0, col: 1, id: 'dewpea', stage: 3, water: 2 },
-    { bed: 0, row: 0, col: 2, id: 'dewpea', stage: 2, water: 2 },
-    { bed: 0, row: 1, col: 0, id: 'sunbell', stage: 4, water: 1 },
-    { bed: 0, row: 1, col: 1, id: 'sunbell', stage: 3, water: 2 },
-    { bed: 0, row: 1, col: 2, id: 'sunbell', stage: 1, water: 2 },
-    { bed: 0, row: 2, col: 0, id: 'marrowwort', stage: 2, water: 2 },
-    { bed: 0, row: 2, col: 1, id: 'marrowwort', stage: 1, water: 1 },
-    { bed: 0, row: 2, col: 2, id: 'marrowwort', stage: 0, water: 2 },
-    { bed: 1, row: 0, col: 0, id: 'marrowwort', stage: 4, water: 1 },
-    { bed: 1, row: 0, col: 1, id: 'sunbell', stage: 2, water: 2 },
-    { bed: 1, row: 1, col: 0, id: 'dewpea', stage: 1, water: 2 },
-    { bed: 1, row: 1, col: 1, id: 'marrowwort', stage: 3, water: 2 },
-    { bed: 2, row: 0, col: 0, id: 'sunbell', stage: 3, water: 2 },
-    { bed: 2, row: 0, col: 1, id: 'dewpea', stage: 2, water: 2 },
-    { bed: 2, row: 0, col: 2, id: 'sunbell', stage: 1, water: 1 },
-    { bed: 2, row: 1, col: 0, id: 'marrowwort', stage: 4, water: 1 },
-    { bed: 2, row: 1, col: 1, id: 'sunbell', stage: 3, water: 2 },
-    { bed: 2, row: 1, col: 2, id: 'dewpea', stage: 2, water: 2 },
-    { bed: 2, row: 2, col: 0, id: 'dewpea', stage: 4, water: 1 },
-    { bed: 2, row: 2, col: 1, id: 'marrowwort', stage: 2, water: 2 },
-    { bed: 2, row: 2, col: 2, id: 'sunbell', stage: 1, water: 2 },
-    { bed: 3, row: 0, col: 0, id: 'marrowwort', stage: 2, water: 2 },
-    { bed: 3, row: 0, col: 1, id: 'sunbell', stage: 4, water: 1 },
-    { bed: 3, row: 1, col: 0, id: 'dewpea', stage: 3, water: 2 },
-    { bed: 3, row: 1, col: 1, id: 'marrowwort', stage: 1, water: 2 },
-    { bed: 3, row: 2, col: 0, id: 'sunbell', stage: 2, water: 1 },
-  ],
-  water: [
-    { bed: 0, row: 0, col: 0, id: 'sunbell', stage: 2, water: 2 },
-    { bed: 0, row: 0, col: 1, id: 'sunbell', stage: 2, water: 2 },
-    { bed: 0, row: 1, col: 0, id: 'dewpea', stage: 3, water: 1 },
-    { bed: 0, row: 1, col: 1, id: 'dewpea', stage: 3, water: 1 },
-    { bed: 0, row: 2, col: 0, id: 'marrowwort', stage: 1, water: 2 },
-    { bed: 0, row: 2, col: 1, id: 'marrowwort', stage: 1, water: 1 },
-    { bed: 1, row: 0, col: 0, id: 'marrowwort', stage: 4, water: 1 },
-    { bed: 1, row: 1, col: 1, id: 'sunbell', stage: 4, water: 1 },
-  ],
-  harvest: [
-    { bed: 0, row: 0, col: 0, id: 'dewpea', stage: 4, water: 1 },
-    { bed: 0, row: 0, col: 1, id: 'dewpea', stage: 4, water: 1 },
-    { bed: 0, row: 0, col: 2, id: 'dewpea', stage: 3, water: 2 },
-    { bed: 0, row: 1, col: 0, id: 'sunbell', stage: 4, water: 1 },
-    { bed: 0, row: 1, col: 1, id: 'sunbell', stage: 4, water: 1 },
-    { bed: 1, row: 0, col: 0, id: 'marrowwort', stage: 4, water: 1 },
-    { bed: 1, row: 0, col: 1, id: 'marrowwort', stage: 3, water: 2 },
-    { bed: 1, row: 1, col: 0, id: 'dewpea', stage: 2, water: 2 },
-    { bed: 1, row: 1, col: 1, id: 'sunbell', stage: 1, water: 2 },
-  ],
-  dusk: [
-    { bed: 0, row: 0, col: 0, id: 'sunbell', stage: 4, water: 1 },
-    { bed: 0, row: 0, col: 1, id: 'sunbell', stage: 3, water: 2 },
-    { bed: 0, row: 1, col: 0, id: 'marrowwort', stage: 4, water: 1 },
-    { bed: 0, row: 1, col: 1, id: 'marrowwort', stage: 2, water: 2 },
-    { bed: 0, row: 2, col: 0, id: 'dewpea', stage: 4, water: 1 },
-    { bed: 0, row: 2, col: 1, id: 'dewpea', stage: 1, water: 2 },
-    { bed: 1, row: 0, col: 0, id: 'sunbell', stage: 4, water: 1 },
-    { bed: 1, row: 1, col: 0, id: 'marrowwort', stage: 3, water: 2 },
-    { bed: 1, row: 1, col: 1, id: 'dewpea', stage: 4, water: 1 },
-  ],
+/** A tile with a crop at a given stage. */
+function planted(id, stage, water = 1) {
+  const crop = CROP_BY_ID.get(id);
+  return { tilled: true, water, crop: { id, stage, regrow: crop ? crop.regrow : 0 } };
+}
+
+function bare(water = 0) {
+  return { tilled: true, water, crop: null };
+}
+
+function sod() {
+  return { tilled: false, water: 0, crop: null };
+}
+
+/** Build the beds from nine short descriptions, one per row of each bed. */
+function bedsFrom(rows) {
+  return rows.map((tiles, index) => ({ index, tiles }));
+}
+
+function tiles(list) {
+  const out = [];
+  for (let row = 0; row < 3; row += 1) {
+    for (let col = 0; col < 4; col += 1) {
+      const cell = list[row * 4 + col] ?? sod();
+      out.push({ ...cell, row, col });
+    }
+  }
+  return out;
+}
+
+function base(season, day, gold, extra = {}) {
+  const state = newGame(7);
+  state.season = season;
+  state.day = day;
+  state.gold = gold;
+  state.energy = 100;
+  state.can = 12;
+  state.weather = 'clear';
+  state.stats = { planted: 18, watered: 41, harvested: 12, sold: 486, slept: day + 20 };
+  Object.assign(state, extra);
+  return state;
+}
+
+const SHOTS = {
+  /** Spring morning: two beds working, the stall behind, the cottage door open. */
+  cover() {
+    const state = base('Spring', 12, 268, { seeds: { dewpea: 4, sunbell: 3, marrowwort: 2 } });
+    state.beds = bedsFrom([
+      tiles([planted('dewpea', 3, 2), planted('dewpea', 4, 1), planted('sunbell', 3, 2), planted('sunbell', 2, 1),
+        planted('marrowwort', 2, 2), planted('dewpea', 1, 2), bare(1), sod(),
+        bare(0), bare(0), sod(), sod()]),
+      tiles([planted('marrowwort', 4, 1), planted('sunbell', 4, 2), planted('dewpea', 4, 1), planted('sunbell', 3, 2),
+        planted('marrowwort', 3, 2), bare(1), bare(0), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('sunbell', 3, 2), planted('dewpea', 2, 2), planted('sunbell', 1, 1), bare(2),
+        planted('marrowwort', 3, 1), planted('dewpea', 2, 2), bare(1), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('dewpea', 4, 2), planted('marrowwort', 2, 1), planted('sunbell', 4, 2), bare(1),
+        bare(2), planted('marrowwort', 1, 2), bare(0), sod(),
+        sod(), sod(), sod(), sod()]),
+    ]);
+    state.crate = { dewpea: 4, sunbell: 2 };
+    state.chosen = 'dewpea';
+    return {
+      state,
+      view: { phase: 0.18, tool: 'can', heldWater: 0, gardener: { x: 470, y: 486, facing: 1 }, hover: { bedIndex: 3, row: 0, col: 0 } },
+      hint: 'Dewpea — ripe, 34 marks. Cut it and the stall counter will pay.',
+      toast: 'Sun between the beds. Day 12 of Spring.',
+      ok: true,
+    };
+  },
+
+  /** Watering: can in hand, one square soaked, the gauge in the HUD nearly empty. */
+  water() {
+    const state = base('Spring', 9, 186, { seeds: { dewpea: 3, sunbell: 2, marrowwort: 1 }, can: 4 });
+    state.weather = 'cloudy';
+    state.beds = bedsFrom([
+      tiles([planted('dewpea', 2, 2), planted('dewpea', 3, 2), planted('sunbell', 1, 2), planted('sunbell', 2, 1),
+        bare(2), planted('marrowwort', 1, 1), bare(0), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('sunbell', 2, 2), planted('marrowwort', 2, 2), planted('dewpea', 1, 2), bare(2),
+        bare(1), bare(0), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('dewpea', 1, 2), bare(2), planted('sunbell', 0, 2), bare(1),
+        bare(0), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('marrowwort', 1, 2), planted('sunbell', 0, 1), bare(2), bare(2),
+        bare(0), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+    ]);
+    return {
+      state,
+      view: { phase: 0.22, tool: 'can', heldWater: 1, gardener: { x: 306, y: 356, facing: 1 }, hover: { bedIndex: 2, row: 0, col: 2 } },
+      hint: 'Watering can — one square per click. The well sits by the stall.',
+      toast: 'Watered — the square will drink tonight (2/2).',
+      ok: true,
+    };
+  },
+
+  /** Harvest day: four squares ripe, the crate full, the stall waiting. */
+  harvest() {
+    const state = base('Spring', 16, 402, { seeds: { dewpea: 2, sunbell: 1, marrowwort: 2 } });
+    state.beds = bedsFrom([
+      tiles([planted('dewpea', 4, 1), planted('dewpea', 4, 1), planted('sunbell', 4, 1), planted('marrowwort', 4, 2),
+        planted('dewpea', 4, 2), bare(1), bare(0), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('sunbell', 4, 2), planted('marrowwort', 4, 1), planted('dewpea', 3, 1), planted('sunbell', 2, 2),
+        bare(0), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('marrowwort', 4, 1), planted('dewpea', 4, 2), planted('sunbell', 3, 2), bare(1),
+        bare(0), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('dewpea', 3, 2), planted('sunbell', 4, 1), bare(2), bare(0),
+        sod(), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+    ]);
+    state.crate = { dewpea: 6, sunbell: 3, marrowwort: 2 };
+    state.chosen = 'sunbell';
+    return {
+      state,
+      view: { phase: 0.3, tool: 'sickle', heldWater: 0, gardener: { x: 612, y: 360, facing: 1 }, hover: { bedIndex: 0, row: 0, col: 3 } },
+      hint: 'Sickle in hand — cut what is ripe and it goes straight to the crate.',
+      toast: '+3 Sunbell to the crate. The plant will not come back.',
+      ok: true,
+    };
+  },
+
+  /** Dusk: the last of the light, the fair tomorrow, everything watered. */
+  dusk() {
+    const state = base('Autumn', 7, 588, { seeds: { glowmoss: 3, rimewheat: 2, ambergourd: 1 }, weather: 'clear' });
+    state.beds = bedsFrom([
+      tiles([planted('glowmoss', 4, 2), planted('glowmoss', 3, 2), planted('rimewheat', 2, 2), planted('rimewheat', 1, 2),
+        planted('ambergourd', 2, 2), bare(1), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('ambergourd', 4, 1), planted('rimewheat', 3, 2), planted('glowmoss', 2, 2), planted('rimewheat', 4, 1),
+        planted('glowmoss', 1, 2), bare(2), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('rimewheat', 4, 1), planted('glowmoss', 4, 2), planted('ambergourd', 3, 2), planted('glowmoss', 2, 1),
+        bare(0), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('glowmoss', 3, 1), planted('rimewheat', 2, 2), planted('glowmoss', 4, 1), bare(2),
+        sod(), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+    ]);
+    state.crate = { glowmoss: 12, rimewheat: 4 };
+    state.chosen = 'glowmoss';
+    return {
+      state,
+      view: { phase: 0.68, tool: 'seed', heldWater: 0, gardener: { x: 660, y: 462, facing: -1 }, hover: { bedIndex: 1, row: 0, col: 0 } },
+      hint: 'Autumn, day 7. The Harvest Fair is tomorrow — the stall pays 40% more.',
+      toast: 'Dusk over the hollow. Everything watered is ready to grow.',
+      ok: true,
+    };
+  },
 };
 
-const EXTRAS = {
-  cover: {
-    tool: 'can', phase: 0.32, toast: 'Day 12 of Spring · the beds are coming on',
-    crate: { dewpea: 3, sunbell: 1 }, gold: 268, seeds: { dewpea: 4, sunbell: 3, marrowwort: 2 },
-    hover: { bedIndex: 0, row: 0, col: 0 }, hint: 'Dewpea is <b>ready</b>. Cut it with the sickle (4).',
-  },
-  water: {
-    tool: 'can', phase: 0.16, toast: 'Watered. Two days of moisture a pour.',
-    crate: {}, gold: 172, seeds: { dewpea: 2, sunbell: 4, marrowwort: 1 },
-    hover: { bedIndex: 0, row: 2, col: 0 }, heldWater: true,
-    hint: 'The can holds twelve pours. Fill it at the well (2, then click the well).',
-  },
-  harvest: {
-    tool: 'sickle', phase: 0.42, toast: '+2 Dewpea — 68 marks at the stall',
-    crate: { dewpea: 2, sunbell: 1, marrowwort: 1 }, gold: 412, seeds: { dewpea: 1, sunbell: 2, marrowwort: 1 },
-    hover: { bedIndex: 0, row: 0, col: 0 }, hint: 'Cut the ripe ones, then sell the crate (5).',
-  },
-  dusk: {
-    tool: 'crate', phase: 0.86, toast: 'Sold 7 — 486 marks. The stall closes at dusk.',
-    crate: { dewpea: 4, sunbell: 2, marrowwort: 1 }, gold: 486, seeds: { dewpea: 3, sunbell: 2, marrowwort: 2 },
-    hover: { bedIndex: 1, row: 0, col: 0 }, shop: true,
-    hint: 'Sell the whole crate (5). Seeds for next spring are <b>half price</b> at dusk.',
-  },
-};
-
-/** Fills a fresh garden with one of the staged layouts. */
+/** Build one staged morning by name; unknown names fall back to the cover. */
 export function buildShot(name) {
-  const state = newGame(1);
-  const layout = PLANTINGS[name] ?? PLANTINGS.cover;
-  const extra = EXTRAS[name] ?? EXTRAS.cover;
-  state.day = name === 'cover' ? 12 : name === 'water' ? 6 : name === 'harvest' ? 19 : 24;
-  state.gold = extra.gold;
-  state.energy = 84;
-  state.can = name === 'water' ? 7 : 11;
-  state.seeds = { ...extra.seeds };
-  state.harvest = { ...extra.crate };
-  state.tool = extra.tool;
-  state.weather = name === 'water' ? 'cloudy' : 'clear';
-  state.chosenSeed = 'sunbell';
-
-  for (const plot of layout) {
-    const tile = state.beds[plot.bed].tiles.find((t) => t.row === plot.row && t.col === plot.col);
-    if (!tile) continue;
-    tile.tilled = true;
-    tile.water = plot.water;
-    tile.crop = { id: plot.id, stage: plot.stage };
-  }
-  // turn the rest of the first two beds so the soil reads as worked ground
-  for (const bed of state.beds.slice(0, 2)) {
-    for (const tile of bed.tiles) if (!tile.crop) tile.tilled = true;
-  }
-  return { state, extra };
+  const make = SHOTS[name] ?? SHOTS.cover;
+  return make();
 }
 
-export function cropNameOf(id) {
-  return CROP_BY_ID.get(id)?.name ?? id;
-}
+export const SHOT_NAMES = Object.keys(SHOTS);
