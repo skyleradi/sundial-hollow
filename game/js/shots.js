@@ -189,7 +189,7 @@ const SHOTS = {
     state.chosen = 'dewpea';
     return {
       state,
-      view: { phase: 0.24, tool: 'crate', heldWater: 0, gardener: { x: 168, y: 460, facing: 1 }, hover: null },
+      view: { phase: 0.24, tool: 'crate', heldWater: 0, gardener: { x: 176, y: 524, facing: 1 }, hover: null },
       hint: 'Pip and Buttercup left an egg and a pail in the straw — click the paddock to take them.',
       toast: '+2 Egg from Pip and +2 Milk from Buttercup. The stall pays for both.',
       ok: true,

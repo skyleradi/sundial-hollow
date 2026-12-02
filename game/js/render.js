@@ -28,17 +28,17 @@ export const LAYOUT = {
   well: { x: 958, y: 552 },
   stall: { x: 1096, y: 382 },
   cottage: { x: 146, y: 302 },
-  paddock: { x: 40, y: 330, w: 252, h: 140 },
-  coop: { x: 104, y: 392 },
+  paddock: { x: 46, y: 418, w: 240, h: 122 },
+  coop: { x: 108, y: 428 },
   pond: { x: 424, y: 648, rx: 146, ry: 44 },
   villager: { x: 726, y: 606 },
 };
 
 /** Where each animal stands: the paddock's own little stage. */
 export const ANIMAL_SPOTS = {
-  pip: { x: 206, y: 418, scale: 0.92 },
-  clover: { x: 136, y: 448, scale: 0.88 },
-  buttercup: { x: 252, y: 462, scale: 0.9 },
+  pip: { x: 210, y: 458, scale: 0.92 },
+  clover: { x: 142, y: 484, scale: 0.88 },
+  buttercup: { x: 248, y: 496, scale: 0.9 },
 };
 
 const SEASON_TINT = {
@@ -374,11 +374,11 @@ function drawDaylight(ctx, phase) {
 /** The paddock: a straw floor, a low rail fence and the coop behind it. */
 function drawPaddock(ctx, state) {
   const p = LAYOUT.paddock;
-  ctx.fillStyle = 'rgba(198, 170, 108, 0.32)';
+  ctx.fillStyle = 'rgba(206, 176, 106, 0.52)';
   ctx.beginPath();
   ctx.ellipse(p.x + p.w / 2, p.y + p.h * 0.74, p.w * 0.47, p.h * 0.33, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(216, 186, 114, 0.8)';
+  ctx.strokeStyle = 'rgba(226, 196, 122, 0.95)';
   ctx.lineWidth = 1.2;
   for (let i = 0; i < 28; i += 1) {
     const x = p.x + 16 + ((i * 37) % (p.w - 32));
