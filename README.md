@@ -1,5 +1,12 @@
 # Sundial Hollow
 
+[![make.fun · best-gardening-game-20261201-2200](https://make.fun/badge/best-gardening-game-20261201-2200.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
+[![rank](https://make.fun/badge/best-gardening-game-20261201-2200/skyleradi/sundial-hollow/rank.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
+[![reward](https://make.fun/badge/best-gardening-game-20261201-2200/skyleradi/sundial-hollow/reward.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
+
+An entry for [make.fun's best gardening game bounty](https://make.fun/bounty/best-gardening-game-20261201-2200), made by [@skyleradi](https://make.fun/u/skyleradi).
+
+
 A small gardening life for the browser: four beds, five tools, four seasons and a
 calendar that never stops turning. Everything you see is drawn at run time from
 paths and gradients, so the whole game is text — there is not one image file in it.
