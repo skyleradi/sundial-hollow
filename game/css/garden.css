@@ -422,3 +422,135 @@ html, body {
   line-height: 1.4;
   color: var(--ink-soft);
 }
+
+/* ---------------- standing, market, kitchen ---------------- */
+
+#purse .bar.standing { height: 7px; margin-top: 5px; border-radius: 4px; }
+#purse .bar.standing i { background: linear-gradient(90deg, #8a5a2b, #d8a24a); }
+
+#kitchen-open {
+  width: 100%;
+  margin-top: 8px;
+  padding: 5px 6px;
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: rgba(120, 88, 48, 0.12);
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+  cursor: pointer;
+}
+#kitchen-open:hover { background: rgba(120, 88, 48, 0.2); }
+#kitchen-open kbd {
+  font-family: inherit;
+  font-size: 9px;
+  padding: 0 3px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 3px;
+  color: var(--ink-soft);
+}
+
+#market-line {
+  margin: 3px 0 0;
+  min-height: 11px;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--red);
+}
+
+#kitchen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(24, 16, 10, 0.62);
+}
+
+#kitchen[hidden] { display: none; }
+
+#kitchen .sheet {
+  width: 560px;
+  max-height: 82vh;
+  overflow: auto;
+  padding: 16px 20px 18px;
+  background: linear-gradient(180deg, #faf3e2, #eee2c7);
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  color: var(--ink);
+}
+
+#kitchen header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--paper-edge);
+  padding-bottom: 6px;
+}
+#kitchen h2 { margin: 0; font-size: 18px; letter-spacing: 0.06em; }
+#kitchen h3 { margin: 12px 0 4px; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-soft); }
+#kitchen .close {
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 7px;
+  background: none;
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+#kitchen .note { margin: 8px 0 4px; font-size: 11px; line-height: 1.45; color: var(--ink-soft); }
+
+#kitchen-list, #pantry-list, #crate-grades-list { list-style: none; margin: 0; padding: 0; }
+#kitchen-list li, #pantry-list li, #crate-grades-list li {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dotted rgba(120, 88, 48, 0.28);
+  font-size: 12px;
+}
+#pantry-list li, #crate-grades-list li { grid-template-columns: 1fr auto; }
+#kitchen-list .dish { font-size: 13px; }
+#kitchen-list .need, #kitchen .empty { font-size: 10px; color: var(--ink-soft); letter-spacing: 0.04em; }
+#kitchen-list .pay, #pantry-list .pay {
+  font-size: 12px;
+  color: var(--red);
+  min-width: 40px;
+  text-align: right;
+}
+#kitchen-list button {
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  color: var(--ink);
+  background: rgba(120, 88, 48, 0.14);
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+  cursor: pointer;
+}
+#kitchen-list button:hover:not(:disabled) { background: rgba(120, 88, 48, 0.24); }
+#kitchen-list button:disabled { opacity: 0.4; cursor: not-allowed; }
+#kitchen .shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+.grade {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: var(--ink-soft);
+  background: rgba(120, 88, 48, 0.12);
+}
+.grade.g1 { color: #4f7a3a; background: rgba(79, 122, 58, 0.14); }
+.grade.g2 { color: #3f6f7a; background: rgba(63, 111, 122, 0.16); }
+.grade.g3 { color: #b0432c; background: rgba(176, 67, 44, 0.16); }

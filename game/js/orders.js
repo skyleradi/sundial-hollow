@@ -1,15 +1,20 @@
-// orders.js — the board by the gate: three standing requests from the hollow, and the
-// arithmetic that says whether you can fill them before the day runs out. Pure data.
+// orders.js — the board by the gate and, on market days, the prices the whole hollow
+// argues about. Three notes stand at a time; what they ask for follows the season, the
+// standing you have earned, and whether the kitchen is open to you yet.
 
 import { CROP_BY_ID, GOOD_BY_ID, cropsForSeason } from './crops.js';
+import { DISHES, DISH_BY_ID, plainDishValue } from './kitchen.js';
+import { crateCount, gradeOf } from './quality.js';
 
-/** Who leaves a note on the board, and how much of a hurry they are in. */
+/** Who leaves a note, how long they will wait, and how well they pay. */
 const PEOPLE = [
   { from: 'Maren', hurry: 4, pays: 1.7 },
   { from: 'The stall', hurry: 3, pays: 1.55 },
   { from: 'A traveller', hurry: 5, pays: 1.85 },
   { from: 'The baker', hurry: 4, pays: 1.65 },
 ];
+
+const FISH = new Set(['carp', 'trout', 'eel']);
 
 /** A flat day count, so a deadline can cross a season without lying. */
 export function dayIndex(state) {
@@ -22,27 +27,58 @@ function pick(seed) {
 }
 
 /**
- * One order, made out of the season's own catalogue and the goods the hollow already
- * knows how to produce. The money is always better than selling the same crop loose.
+ * Market day: every seventh day one good is shouted for and one is glutted. The same
+ * roll decides it for the whole day, so the almanac can promise it in the morning.
  */
+export function marketFor(state) {
+  const day = dayIndex(state);
+  if (day % 7 !== 0) return { hot: null, cold: null, lift: 1 };
+  const ids = [...cropsForSeason(state.season).map((crop) => crop.id), ...Array.from(GOOD_BY_ID.keys())];
+  const hot = ids[Math.floor(pick(state.seed + day * 3.7) * ids.length) % ids.length];
+  const cold = ids[Math.floor(pick(state.seed + day * 9.1) * ids.length) % ids.length];
+  return { day, hot, cold, lift: 1.25 };
+}
+
+/** How the day's market bends one good's price. */
+export function marketFactor(state, id) {
+  const today = dayIndex(state);
+  const market = state.market && state.market.day === today ? state.market : marketFor(state);
+  if (!market.hot) return 1;
+  if (id === market.hot) return 2.2;
+  if (id === market.cold) return 0.75;
+  return 1;
+}
+
+/** One note, drawn from the season's catalogue and what the hollow already eats. */
 export function makeOrder(state, slot) {
   const seed = state.seed + dayIndex(state) * 71 + slot * 917;
   const people = PEOPLE[Math.floor(pick(seed) * PEOPLE.length) % PEOPLE.length];
-  const crops = cropsForSeason(state.season);
-  const useCrop = pick(seed + 3.3) > 0.3;
-  const goods = Array.from(GOOD_BY_ID.values());
-  const list = useCrop && crops.length ? crops : goods;
-  const want = list[Math.floor(pick(seed + 7.1) * list.length) % list.length];
+  const market = state.market && state.market.day === dayIndex(state) ? state.market : marketFor(state);
+  const standing = state.standing ?? 0;
+  const dishes = standing >= 6 ? DISHES : [];
+  const useDish = dishes.length > 0 && pick(seed + 5.5) > 0.62;
+  const kinds = useDish
+    ? dishes
+    : [
+        ...cropsForSeason(state.season).map((crop) => ({ kind: 'crop', id: crop.id, name: crop.name })),
+        ...Array.from(GOOD_BY_ID.values()).map((good) => ({ kind: 'good', id: good.id, name: good.name })),
+      ];
+  const want = kinds[Math.floor(pick(seed + 7.1) * kinds.length) % kinds.length];
   if (!want) return null;
-  const count = 2 + Math.floor(pick(seed + 11.7) * 4);
-  const unit = want.sellPrice ?? CROP_BY_ID.get(want.id)?.sellPrice ?? 20;
-  const reward = Math.round(unit * count * people.pays);
+  const count = useDish ? 1 + Math.floor(pick(seed + 11.7) * 2) : 2 + Math.floor(pick(seed + 11.7) * 4);
+  const minGrade = !useDish && standing >= 10 && pick(seed + 13.3) > 0.66 ? 2 : !useDish && pick(seed + 17.9) > 0.8 ? 1 : 0;
+  let base;
+  if (useDish) base = plainDishValue(DISH_BY_ID.get(want.id), state.season, state.day);
+  else base = CROP_BY_ID.get(want.id)?.sellPrice ?? GOOD_BY_ID.get(want.id)?.sellPrice ?? 20;
+  const reward = Math.round(base * count * people.pays * (1 + 0.15 * minGrade) * (market.lift ?? 1));
   return {
     id: `o${dayIndex(state)}-${slot}`,
     from: people.from,
+    kind: useDish ? 'dish' : want.kind,
     want: want.id,
     name: want.name,
     count,
+    minGrade,
     reward,
     due: dayIndex(state) + people.hurry,
     filled: false,
@@ -50,29 +86,41 @@ export function makeOrder(state, slot) {
   };
 }
 
-/** A fresh board of three. */
 export function makeOrders(state) {
-  return [0, 1, 2].map((slot) => makeOrder(state, slot)).filter(Boolean);
+  const out = [];
+  for (let slot = 0; slot < 3; slot += 1) {
+    const order = makeOrder(state, slot);
+    // two notes asking the same thing is not variety, it is a shop with one shelf
+    if (order && !out.some((kept) => kept.want === order.want)) out.push(order);
+  }
+  let slot = 3;
+  while (out.length < 3 && slot < 10) {
+    const order = makeOrder(state, slot);
+    if (order && !out.some((kept) => kept.want === order.want)) out.push(order);
+    slot += 1;
+  }
+  return out;
 }
 
 /**
- * One night on the board: orders past their day are struck out, the empty slots are
- * rewritten, and what was filled or missed is counted.
+ * One night on the board: notes past their day are struck out, the empty slots are
+ * rewritten, and the holes are reported so the village can take its standing away.
  */
 export function refreshOrders(state) {
   const today = dayIndex(state);
-  const orders = state.orders ?? [];
+  const kept = [];
   let missed = 0;
-  for (const order of orders) {
-    if (!order.filled && !order.failed && today > order.due) {
-      order.failed = true;
+  for (const order of state.orders ?? []) {
+    if (order.filled) continue;
+    if (!order.failed && today > order.due) {
       missed += 1;
+      continue;
     }
+    kept.push(order);
   }
-  const kept = orders.filter((order) => !order.filled && !order.failed);
   let slot = 0;
   while (kept.length < 3 && slot < 8) {
-    const fresh = makeOrder(state, slot + orders.length);
+    const fresh = makeOrder(state, slot + kept.length);
     if (!kept.some((order) => order.id === fresh.id)) kept.push(fresh);
     slot += 1;
   }
@@ -88,3 +136,17 @@ export function dueIn(state, order) {
   if (left === 1) return 'tomorrow';
   return `${left}d`;
 }
+
+/** What the note expects, spelled out for the card. */
+export function orderLine(order) {
+  const grade = order.minGrade ? `${gradeOf(order.minGrade).name} ` : '';
+  return `${order.count}× ${grade}${order.name}`;
+}
+
+/** Whether the crate or pantry can cover this note right now. */
+export function orderReady(state, order) {
+  if (order.kind === 'dish') return (state.pantry?.[order.want]?.count ?? 0) >= order.count;
+  return crateCount(state, order.want, order.minGrade ?? 0) >= order.count;
+}
+
+export const ORDER_FISH = FISH;

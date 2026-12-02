@@ -70,5 +70,7 @@ export function attachInput(canvas, handlers) {
     if (key === 'f') handlers.pond();
     if (key === 't') handlers.villager();
     if (key === 'g') handlers.gift();
+    if (key === 'k') handlers.kitchen();
+    if (key === 'escape' && handlers.close) handlers.close();
   });
 }

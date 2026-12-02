@@ -4,7 +4,8 @@
 
 import { CROP_BY_ID, DAYS_IN_SEASON, FESTIVALS, SEASONS, WEATHERS, crateItem, cropsForSeason } from './crops.js';
 import { newAnimals, newVillager, nightPass } from './life.js';
-import { makeOrders, refreshOrders } from './orders.js';
+import { makeOrders, marketFactor, marketFor, refreshOrders } from './orders.js';
+import { crateEntries, gradeOf } from './quality.js';
 
 export const BED_COLS = 4;
 export const BED_ROWS = 3;
@@ -60,6 +61,10 @@ export function newGame(seed = 1) {
     tool: 'can',
     seeds,
     crate: {},
+    pantry: {},
+    standing: 4,
+    market: null,
+    collapsed: false,
     beds,
     animals: newAnimals(),
     villager: newVillager(),
@@ -68,9 +73,10 @@ export function newGame(seed = 1) {
     upgrades: { can: 1, hoe: 1, sickle: 1 },
     orders: [],
     forecast: [],
-    stats: { planted: 0, watered: 0, harvested: 0, sold: 0, slept: 0, collected: 0, caught: 0, filled: 0, missed: 0 },
+    stats: { planted: 0, watered: 0, harvested: 0, sold: 0, slept: 0, collected: 0, caught: 0, filled: 0, missed: 0, cooked: 0, collapsed: 0, prizes: 0 },
     lastLine: '',
   };
+  game.market = marketFor(game);
   game.orders = makeOrders(game);
   game.forecast = forecastFor(game, 3);
   return game;
@@ -124,27 +130,34 @@ export function canAfford(state, crop) {
 }
 
 /** What the crate would fetch at today's stall. */
+/** What one bin of the crate would fetch: its price, its grade, today's market. */
+export function binValue(state, id, grade, count = 1) {
+  const crop = crateItem(id);
+  if (!crop) return 0;
+  return Math.round(priceOf(crop, state.season, state.day) * gradeOf(grade).mult * marketFactor(state, id) * count);
+}
+
 export function crateValue(state) {
   let total = 0;
-  for (const [id, count] of Object.entries(state.crate)) {
-    const crop = crateItem(id);
-    if (crop && count > 0) total += priceOf(crop, state.season, state.day) * count;
-  }
+  for (const { id, grade, count } of crateEntries(state)) total += binValue(state, id, grade, count);
   return total;
+}
+
+/** The standing the hollow keeps of you, 0 to 20. Nothing else is a harder teacher. */
+export function addStanding(state, delta) {
+  state.standing = Math.max(0, Math.min(20, (state.standing ?? 0) + delta));
+  return state.standing;
 }
 
 /** Sell the whole crate, answer with what it paid. */
 export function sellHarvest(state) {
   const total = crateValue(state);
   if (total <= 0) return { sold: 0, total: 0 };
-  let items = 0;
-  for (const [id, count] of Object.entries(state.crate)) {
-    items += count;
-    delete state.crate[id];
-  }
+  const sold = crateEntries(state).reduce((n, entry) => n + entry.count, 0);
+  state.crate = {};
   state.gold += total;
   state.stats.sold += total;
-  return { sold: items, total };
+  return { sold, total };
 }
 
 /**
@@ -161,6 +174,8 @@ export function advanceDay(state) {
     if (!crop) continue;
     const drinks = tile.water > 0;
     const push = drinks ? (tile.fert ? 2 : 1) : 0;
+    // a night it drank is a night it counted: this is what the grade is built from
+    if (drinks && !state.collapsed) tile.nights = (tile.nights ?? 0) + 1;
     if (push > 0 && tile.crop.stage < 4) {
       tile.crop.stage = Math.min(4, tile.crop.stage + push);
       grown.push({ id: crop.id, stage: tile.crop.stage });
@@ -197,8 +212,15 @@ export function advanceDay(state) {
     }
   }
 
+  // A night with every planted square wet is a night the hollow remembers; one spent
+  // collapsed on the path is not.
+  const thirsty = state.beds.some((bed) => bed.tiles.some((tile) => tile.crop && tile.water === 0));
+  if (!thirsty && !state.collapsed) addStanding(state, 1);
+  state.collapsed = false;
+
   state.energy = state.energyMax;
   state.stats.slept += 1;
+  state.market = marketFor(state);
   const missed = refreshOrders(state);
   if (missed > 0) state.stats.missed += missed;
   state.forecast = forecastFor(state, 3);

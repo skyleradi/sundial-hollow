@@ -23,6 +23,7 @@
           <span id="weather-label">Clear sky</span>
         </footer>
         <p id="forecast">Next: — · — · —</p>
+        <p id="market-line"></p>
       </section>
 
       <section id="board" class="card">
@@ -39,6 +40,9 @@
       <section id="purse" class="card">
         <div class="row"><span class="tag">Purse</span><strong id="gold">120</strong><span class="unit">marks</span></div>
         <div class="row"><span class="tag">Crate</span><strong id="crate-value">0</strong><span class="unit">marks</span></div>
+        <div class="row"><span class="tag">Standing</span><strong id="standing-label">4/20</strong><span class="unit">of 20</span></div>
+        <div class="bar standing" title="What the hollow thinks of you"><i id="standing-fill"></i></div>
+        <button id="kitchen-open" type="button">Kitchen <kbd>K</kbd></button>
         <div class="bar" title="Energy"><i id="energy-fill"></i><span id="energy-label">100</span></div>
         <div class="bar can" title="Water in the can"><i id="can-fill"></i><span id="can-label">12</span></div>
       </section>
@@ -70,6 +74,18 @@
       </section>
     </div>
   </main>
+
+  <div id="kitchen" hidden>
+    <section class="sheet" role="dialog" aria-label="The kitchen">
+      <header><h2>The kitchen</h2><button type="button" data-close class="close">✕</button></header>
+      <p class="note">A dish pays for the grades that went into it — prize roots make a prize meal. Cooking takes heat from the day.</p>
+      <ul id="kitchen-list"></ul>
+      <div class="shelf">
+        <section><h3>Pantry</h3><ul id="pantry-list"></ul></section>
+        <section><h3>The crate, by grade</h3><ul id="crate-grades-list"></ul></section>
+      </div>
+    </section>
+  </div>
 
   <script type="module" src="js/main.js"></script>
 </body>

@@ -3,12 +3,13 @@
 // the same actions a player would take are already in its history.
 
 import { CROP_BY_ID } from './crops.js';
+import { makeOrders } from './orders.js';
 import { newGame } from './state.js';
 
 /** A tile with a crop at a given stage. */
-function planted(id, stage, water = 1) {
+function planted(id, stage, water = 1, nights = stage) {
   const crop = CROP_BY_ID.get(id);
-  return { tilled: true, water, crop: { id, stage, regrow: crop ? crop.regrow : 0 } };
+  return { tilled: true, water, nights, crop: { id, stage, regrow: crop ? crop.regrow : 0 } };
 }
 
 function bare(water = 0) {
@@ -193,6 +194,47 @@ const SHOTS = {
       hint: 'Pip and Buttercup left an egg and a pail in the straw — click the paddock to take them.',
       toast: '+2 Egg from Pip and +2 Milk from Buttercup. The stall pays for both.',
       ok: true,
+    };
+  },
+
+  /** The kitchen at dusk: the crate kept by grade, a pantry with two dishes, a fair tomorrow. */
+  kitchen() {
+    const state = base('Autumn', 7, 412, { seeds: { glowmoss: 2, rimewheat: 1, emberroot: 1 } });
+    state.standing = 11;
+    state.beds = bedsFrom([
+      tiles([planted('glowmoss', 4, 2, 9), planted('glowmoss', 3, 2, 6), planted('rimewheat', 2, 2, 4), bare(1),
+        planted('emberroot', 1, 2, 1), bare(0), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('rimewheat', 4, 1, 8), planted('glowmoss', 4, 2, 7), planted('emberroot', 2, 2, 2), bare(2),
+        sod(), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('glowmoss', 4, 1, 9), bare(1), sod(), sod(),
+        sod(), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('rimewheat', 3, 2, 5), planted('emberroot', 1, 2, 1), sod(), sod(),
+        sod(), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+    ]);
+    // Two prize glowmoss on the top shelf of the crate, the rest plain — the bins are the point.
+    state.crate = {
+      glowmoss: { 0: 3, 1: 2, 3: 2 },
+      rimewheat: { 0: 2, 2: 1 },
+      emberroot: { 1: 2 },
+      egg: { 0: 2 },
+      milk: { 0: 1 },
+      trout: { 0: 1 },
+      marrowwort: { 0: 3 },
+    };
+    state.pantry = { pie: { count: 2, worth: 268 }, broth: { count: 1, worth: 244 } };
+    state.orders = makeOrders(state);
+    state.chosen = 'glowmoss';
+    return {
+      state,
+      view: { phase: 0.62, tool: 'crate', heldWater: 0, gardener: { x: 512, y: 470, facing: -1 }, hover: null },
+      hint: 'Prize glowmoss — the kitchen pays for the grade that grew it.',
+      toast: 'Marrow pie out of the oven — worth 268 marks. The Harvest Fair is tomorrow.',
+      ok: true,
+      panel: 'kitchen',
     };
   },
 

@@ -56,6 +56,54 @@ Eggs, milk and fish go in the same crate as the crops and the stall buys them at
 same fair-day bonus, so a paddock run and a pond run are real alternatives to another
 bed of Ambergourd.
 
+## Grades: what a good night is worth
+
+Every harvest carries a grade, and the crate keeps each grade in its own bin, so a
+prize root is never averaged away by a handful of plain ones.
+
+| Grade | Worth | Earned by |
+| --- | --- | --- |
+| plain | ×1.00 | a crop that missed a night, or anything fished |
+| fine | ×1.35 | a square that drank on every night it grew |
+| prime | ×1.80 | every night watered **and** compost in the square |
+| prize | ×2.40 | the same, and an animal at nine hearts or more |
+
+The stall and the board both pay the grade, so watering a square you mean to sell is
+not a chore — it is the difference between 52 and 70 marks on every Glowmoss. Eggs,
+milk and fish are graded by the animal instead: three hearts is fine, six is prime,
+nine is prize.
+
+## The kitchen
+
+Click **Kitchen** in the purse, or press `K`. Each dish pays for the grades that went
+into it and the pane quotes today's crate, so the meal's worth is on the row before
+you spend the roots.
+
+| Dish | Needs | Pays | Heat |
+| --- | --- | --- | --- |
+| Hollow broth | 2 crops + 1 egg | 1.7× the ingredients | 6 |
+| Marrow pie | 3 Marrowwort + 1 milk | 1.75× | 6 |
+| Market feast | 1 **prize** crop + 1 fish + 1 milk | 2.6× | 8 |
+
+Cooking is all or nothing: a short crate changes nothing at all. Meals sit in the
+pantry at the worth they were made at, and dish notes on the board want them by name.
+
+## Market days, standing, and going down
+
+Every seventh day is a **market day**: one good is shouted for at 2.2× and one is
+glutted at 0.75×, and the line under the calendar names both from the morning. Sell
+into the shout, not against it.
+
+**Standing** (0–20) is what the hollow thinks of you. It starts at 4, rises one for a
+night with every planted square watered and one for every note you fill, and falls one
+for every note you let pass. At 6 the kitchen starts taking dish notes, at 10 the board
+asks for fine grades, and at 14 the smith will sell you the third tier of tools —
+before that he keeps his good steel for folk he knows.
+
+Run out of energy mid-day and it is not a refusal: you **go down on the path**, lose up
+to 60 marks, wake with half a day, and the night that follows counts for nothing — no
+growth, no grade. Sleep before the bar empties.
+
 ## The catalogue
 
 | Season | Crop | Days | Seed | Sells for |
@@ -83,7 +131,9 @@ time: somebody wants a number of a named crop or good — Marrowwort, Sunbell, e
 a trout — before a day that is printed on the note, and pays half as much again as the
 stall would. Click a note to deliver from the crate; the note is torn off and a fresh one
 takes its place the same morning. A note left past its day is struck out and costs you
-standing, so read the board before you plant, not after.
+standing, so read the board before you plant, not after. Once your standing is worth
+something the notes get harder and pay better: a **fine** note wants grade-one goods or
+better, and a **dish** note wants a meal out of the pantry, not the crate.
 
 Under the notes sit the **smith's few improvements**, bought with marks:
 
@@ -92,6 +142,8 @@ Under the notes sit the **smith's few improvements**, bought with marks:
 | Watering can | two squares per pour | the whole row |
 | Hoe | two squares broken | the whole row |
 | Sickle | two squares cut | the whole row |
+
+The third tier is not for sale until your standing is 14.
 
 A row-wide sickle is how a four-square bed gets cut for three energy instead of twelve,
 and a row-wide can is how a dry morning stops eating the whole day. The **compost** is
@@ -106,7 +158,7 @@ carry the can for, and a clear run is three days the beds will be thirsty.
 ## Controls
 
 `1`–`7` pick a tool (`1` hoe, `2` can, `3` seed, `4` sickle, `5` crate, `6` rod, `7`
-compost sack), click a
+compost sack), `K` opens the kitchen, click a
 square to use it, click the **well** to fill the can, the **stall** to sell the crate,
 the **paddock** to feed, collect from or pet an animal, the **pond** to cast, and
 **Maren** to talk. `N` sleeps, `F` fishes without moving the mouse, `T` talks, `R`
@@ -115,10 +167,10 @@ it with the chosen tool in hand.
 
 ## Screenshots
 
-`screenshots/cover.jpg`, `barn.jpg`, `water.jpg` and `pond.jpg` are real renders of this
-build, taken from the staged mornings in `game/js/shots.js` (`?shot=cover`, `?shot=barn`,
-`?shot=water`, `?shot=pond`) — the scenes are built by playing the game's own verbs, not
-posed by hand.
+`screenshots/cover.jpg`, `kitchen.jpg`, `barn.jpg` and `water.jpg` are real renders of
+this build, taken from the staged mornings in `game/js/shots.js` (`?shot=cover`,
+`?shot=kitchen`, `?shot=barn`, `?shot=water`) — the scenes are built by playing the
+game's own verbs, not posed by hand.
 
 ## Handing in
 

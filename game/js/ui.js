@@ -2,9 +2,11 @@
 // one line the garden says back. Every function here reads the state and writes DOM.
 
 import { drawToolGlyph } from './art.js';
-import { CROP_BY_ID, DAYS_IN_SEASON, FESTIVALS, SEASON_GOALS, SEASONS, WEATHERS, cropsForSeason } from './crops.js';
+import { CROP_BY_ID, DAYS_IN_SEASON, FESTIVALS, GOOD_BY_ID, SEASON_GOALS, SEASONS, WEATHERS, cropsForSeason } from './crops.js';
 import { crateValue } from './state.js';
-import { dueIn } from './orders.js';
+import { dueIn, orderLine, orderReady } from './orders.js';
+import { DISHES, dishNeeds, pantryList, quoteDish } from './kitchen.js';
+import { crateEntries, gradeName } from './quality.js';
 import { UPGRADES, crateList, stallList } from './world.js';
 
 const el = (id) => document.getElementById(id);
@@ -139,9 +141,8 @@ function buildBoard(state) {
   if (!list) return;
   list.textContent = '';
   for (const order of state.orders ?? []) {
-    const held = state.crate[order.want] ?? 0;
     const li = document.createElement('li');
-    if (held < order.count) li.className = 'short';
+    if (!orderReady(state, order)) li.className = 'short';
     li.dataset.order = order.id;
     li.title = `${order.from} pays ${order.reward} marks for ${order.count} ${order.name} — due ${dueIn(state, order)}`;
     const from = document.createElement('span');
@@ -149,7 +150,7 @@ function buildBoard(state) {
     from.textContent = order.from;
     const need = document.createElement('span');
     need.className = 'need';
-    need.textContent = `${order.count}× ${order.name} · ${dueIn(state, order)}`;
+    need.textContent = `${orderLine(order)} · ${dueIn(state, order)}`;
     const pay = document.createElement('span');
     pay.className = 'pay';
     pay.textContent = `${order.reward}`;
@@ -170,6 +171,98 @@ function buildBoard(state) {
   }
 }
 
+const nameOf = (id) => CROP_BY_ID.get(id)?.name ?? GOOD_BY_ID.get(id)?.name ?? id;
+
+/** The kitchen sheet: what each dish pays from the crate as it stands, and what is in the pantry. */
+export function refreshKitchen(state) {
+  const sheet = el('kitchen');
+  if (!sheet || sheet.hidden) return;
+  const list = el('kitchen-list');
+  if (list) {
+    list.textContent = '';
+    for (const dish of DISHES) {
+      const worth = quoteDish(state, dish);
+      const li = document.createElement('li');
+      li.dataset.dish = dish.id;
+      const name = document.createElement('span');
+      name.className = 'dish';
+      name.textContent = dish.name;
+      const need = document.createElement('span');
+      need.className = 'need';
+      need.textContent = dishNeeds(state, dish).join(' · ');
+      const pay = document.createElement('span');
+      pay.className = 'pay';
+      pay.textContent = worth === null ? '—' : `${worth}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.cook = dish.id;
+      button.textContent = 'Cook';
+      button.title = `${dish.note} Heat ${dish.energy}.`;
+      button.disabled = worth === null || state.energy < dish.energy;
+      li.append(name, need, pay, button);
+      list.appendChild(li);
+    }
+  }
+  const pantry = el('pantry-list');
+  if (pantry) {
+    pantry.textContent = '';
+    const held = pantryList(state);
+    if (!held.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = 'Nothing cooked yet.';
+      pantry.appendChild(li);
+    }
+    for (const dish of held) {
+      const li = document.createElement('li');
+      const name = document.createElement('span');
+      name.className = 'dish';
+      name.textContent = `${dish.count}× ${dish.name}`;
+      const pay = document.createElement('span');
+      pay.className = 'pay';
+      pay.textContent = `${dish.worth}`;
+      li.append(name, pay);
+      pantry.appendChild(li);
+    }
+  }
+  const grades = el('crate-grades-list');
+  if (grades) {
+    grades.textContent = '';
+    const entries = crateEntries(state);
+    if (!entries.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = 'The crate is empty.';
+      grades.appendChild(li);
+    }
+    for (const entry of entries) {
+      const li = document.createElement('li');
+      li.dataset.grade = String(entry.grade);
+      const name = document.createElement('span');
+      name.className = 'dish';
+      name.textContent = `${entry.count}× ${nameOf(entry.id)}`;
+      const grade = document.createElement('span');
+      grade.className = `grade g${entry.grade}`;
+      grade.textContent = gradeName(entry.grade);
+      li.append(name, grade);
+      grades.appendChild(li);
+    }
+  }
+}
+
+/** Open the cottage's kitchen sheet. */
+export function openKitchen(state) {
+  const sheet = el('kitchen');
+  if (!sheet) return;
+  sheet.hidden = false;
+  refreshKitchen(state);
+}
+
+export function closeKitchen() {
+  const sheet = el('kitchen');
+  if (sheet) sheet.hidden = true;
+}
+
 /** Bring the whole HUD up to date. Cheap parts run every frame, lists only on change. */
 export function sync(state) {
   const seasonLabel = el('season-label');
@@ -186,6 +279,17 @@ export function sync(state) {
   if (gold) gold.textContent = String(state.gold);
   const crate = el('crate-value');
   if (crate) crate.textContent = String(crateValue(state));
+  const standingLabel = el('standing-label');
+  if (standingLabel) standingLabel.textContent = `${state.standing ?? 0}/20`;
+  const standingFill = el('standing-fill');
+  if (standingFill) standingFill.style.width = `${Math.max(0, Math.min(1, (state.standing ?? 0) / 20)) * 100}%`;
+  const marketLine = el('market-line');
+  if (marketLine) {
+    const hot = state.market?.hot;
+    marketLine.textContent = hot
+      ? `Market day — ${nameOf(hot)} is shouted for, ${nameOf(state.market.cold)} is glutted.`
+      : '';
+  }
 
   const energyFill = el('energy-fill');
   if (energyFill) energyFill.style.width = `${Math.max(0, Math.min(1, state.energy / state.energyMax)) * 100}%`;
@@ -229,7 +333,7 @@ export function sync(state) {
     builtFor.forecast = forecastKey;
   }
 
-  const boardKey = (state.orders ?? []).map((order) => `${order.id}:${order.count}:${state.crate[order.want] ?? 0}`).join(',')
+  const boardKey = (state.orders ?? []).map((order) => `${order.id}:${order.count}:${orderReady(state, order) ? 1 : 0}`).join(',')
     + `|${state.fert}|${state.upgrades?.can}${state.upgrades?.hoe}${state.upgrades?.sickle}`;
   if (boardKey !== builtFor.board) {
     buildBoard(state);

@@ -200,9 +200,19 @@ attachInput(canvas, {
   },
   sell() {
     say(world.act(state, 'sell'));
+    ui.refreshKitchen(state);
+  },
+  kitchen() {
+    const sheet = document.getElementById('kitchen');
+    if (!sheet) return;
+    if (sheet.hidden) ui.openKitchen(state);
+    else ui.closeKitchen();
+  },
+  close() {
+    ui.closeKitchen();
   },
   help() {
-    ui.toast('Keys: 1 hoe · 2 can · 3 seed · 4 sickle · 5 crate · 6 rod · N night · Q sell · F fish · T talk · G gift', true);
+    ui.toast('Keys: 1 hoe · 2 can · 3 seed · 4 sickle · 5 crate · 6 rod · K kitchen · N night · Q sell · F fish · T talk · G gift', true);
   },
 });
 
@@ -212,6 +222,26 @@ if (orderList) {
   orderList.addEventListener('click', (event) => {
     const li = event.target.closest('li[data-order]');
     if (li) say(world.act(state, 'deliver', { orderId: li.dataset.order }));
+  });
+}
+
+// The kitchen sheet: open from the purse, close on the backdrop, cook from a row.
+const kitchen = document.getElementById('kitchen');
+const kitchenOpen = document.getElementById('kitchen-open');
+if (kitchenOpen) {
+  kitchenOpen.addEventListener('click', () => ui.openKitchen(state));
+}
+if (kitchen) {
+  kitchen.addEventListener('click', (event) => {
+    if (event.target === kitchen || event.target.closest('[data-close]')) {
+      ui.closeKitchen();
+      return;
+    }
+    const button = event.target.closest('button[data-cook]');
+    if (!button) return;
+    const result = say(world.act(state, 'cook', { dishId: button.dataset.cook }));
+    ui.refreshKitchen(state);
+    if (result.ok) saveGame(state);
   });
 }
 
@@ -256,6 +286,8 @@ window.__hollow = {
     ui.sync(state);
     ui.hint(shot.hint ?? ui.hintFor(state));
     if (shot.toast) ui.toast(shot.toast, shot.ok ?? true);
+    if (shot.panel === 'kitchen') ui.openKitchen(state);
+    else ui.closeKitchen();
     drawScene(ctx, state, view);
     return { day: state.day, season: state.season, gold: state.gold };
   },

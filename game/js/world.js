@@ -4,7 +4,9 @@
 import { CROP_BY_ID, FESTIVALS, WEATHERS, crateItem, cropsForSeason } from './crops.js';
 import { KINDS, pickFish, marenLine } from './life.js';
 import { refreshOrders } from './orders.js';
-import { BED_COLS, advanceDay, crateValue, makeRng, priceOf, sellHarvest } from './state.js';
+import { crateAdd, crateCount, crateEntries, crateTake, gradeFor, gradeForAnimal, gradeName } from './quality.js';
+import { cook as cookDish, takeDish } from './kitchen.js';
+import { BED_COLS, addStanding, advanceDay, binValue, crateValue, makeRng, priceOf, sellHarvest } from './state.js';
 
 export const COST = { till: 4, water: 2, plant: 2, harvest: 3, refill: 2, fert: 1, feed: 3, collect: 2, pet: 1, fish: 5, gift: 1 };
 
@@ -29,13 +31,12 @@ export function stallList(state) {
 }
 
 /** Everything the crate holds, ready for the stall counter. */
+/** The crate as the barn shows it: one line per good per grade, best grade last. */
 export function crateList(state) {
-  return Object.entries(state.crate)
-    .filter(([, count]) => count > 0)
-    .map(([id, count]) => {
-      const crop = crateItem(id);
-      return { id, name: crop ? crop.name : id, count, price: crop ? priceOf(crop, state.season, state.day) : 0 };
-    });
+  return crateEntries(state).map(({ id, grade, count }) => {
+    const item = crateItem(id);
+    return { id, grade, name: item ? item.name : id, count, price: binValue(state, id, grade, count) };
+  });
 }
 
 function spend(state, amount) {
@@ -132,6 +133,7 @@ export function plant(state, at, cropId) {
   if (held <= 0) return { ok: false, line: `No ${crop.name} seed left — buy some at the stall.` };
   if (!spend(state, COST.plant)) return { ok: false, line: 'Too tired to kneel and sow.' };
   state.seeds[crop.id] = held - 1;
+  tile.nights = 0;
   tile.crop = { id: crop.id, stage: 0, regrow: crop.regrow };
   state.stats.planted += 1;
   return { ok: true, line: `${crop.name} sown — ${crop.days} watered nights to ripen.` };
@@ -153,18 +155,22 @@ export function harvest(state, at) {
     const crop = CROP_BY_ID.get(square.crop.id);
     if (!crop) continue;
     if (!spend(state, COST.harvest)) break;
+    const grade = gradeFor(square, crop);
     const got = crop.yield + (square.fert ? 1 : 0);
-    state.crate[crop.id] = (state.crate[crop.id] ?? 0) + got;
+    crateAdd(state, crop.id, grade, got);
     state.stats.harvested += got;
+    if (grade === 3) state.stats.prizes = (state.stats.prizes ?? 0) + got;
     picked += got;
-    names.add(crop.name);
+    names.add(`${crop.name}${grade > 0 ? ` ${gradeName(grade)}` : ''}`);
     square.fert = false;
     if (crop.regrow > 0) {
       square.crop.stage = 2;
       square.crop.regrow = crop.regrow;
+      square.nights = 0;
       cameBack += 1;
     } else {
       square.crop = null;
+      square.nights = 0;
     }
   }
   if (!picked) return { ok: false, line: 'Too tired to cut straight.' };
@@ -234,30 +240,56 @@ export function buyUpgrade(state, key) {
   const level = state.upgrades?.[key] ?? 1;
   if (level >= 3) return { ok: false, line: `The ${spec.label.toLowerCase()} is as good as it gets.` };
   const price = spec.costs[level + 1];
+  if (level >= 2 && (state.standing ?? 0) < 14) {
+    return { ok: false, line: `The smith keeps his good steel for folk he knows — standing 14, and you stand at ${state.standing ?? 0}.` };
+  }
   if (state.gold < price) return { ok: false, line: `That upgrade costs ${price} marks — you have ${state.gold}.` };
   state.gold -= price;
   state.upgrades[key] = level + 1;
   return { ok: true, line: `${spec.label} up to level ${level + 1} — it now reaches ${spec.reach[level]}.` };
 }
 
-/** The board: hand an order its crop and take the money. */
+/** The board: hand a note what it asked for and take the money. */
 export function deliver(state, orderId) {
   const order = (state.orders ?? []).find((entry) => entry.id === orderId);
   if (!order) return { ok: false, line: 'That note has already come down.' };
-  const held = state.crate[order.want] ?? 0;
-  if (held < order.count) {
-    return { ok: false, line: `${order.from} wants ${order.count} ${order.name} — the crate holds ${held}.` };
+  const minGrade = order.minGrade ?? 0;
+  if (order.kind === 'dish') {
+    const ready = state.pantry?.[order.want]?.count ?? 0;
+    if (ready < order.count) {
+      return { ok: false, line: `${order.from} wants ${order.count}× ${order.name} — the pantry holds ${ready}.` };
+    }
+    takeDish(state, order.want, order.count);
+  } else {
+    const taken = crateTake(state, order.want, order.count, minGrade);
+    if (!taken) {
+      const good = crateCount(state, order.want, minGrade);
+      const want = minGrade > 0 ? `${order.count}× ${gradeName(minGrade)} ${order.name}` : `${order.count}× ${order.name}`;
+      return { ok: false, line: `${order.from} wants ${want} — the crate holds ${good} good enough.` };
+    }
   }
-  state.crate[order.want] = held - order.count;
-  if (state.crate[order.want] <= 0) delete state.crate[order.want];
   state.gold += order.reward;
   state.stats.filled += 1;
+  addStanding(state, 1);
   if (state.villager && order.from === 'Maren') {
     state.villager.hearts = Math.min(10, state.villager.hearts + 2);
   }
   state.orders = state.orders.filter((entry) => entry.id !== orderId);
   refreshOrders(state);
-  return { ok: true, line: `${order.from} takes ${order.count} ${order.name} and pays ${order.reward} marks.` };
+  return { ok: true, line: `${order.from} takes ${order.count}× ${order.name} and pays ${order.reward} marks — standing ${state.standing}.` };
+}
+
+/** Out on your feet with the day half done: a small loss and a night that counts for nothing. */
+export function collapse(state) {
+  const lost = Math.min(state.gold, 60);
+  state.gold -= lost;
+  state.energy = Math.max(20, Math.round(state.energyMax * 0.5));
+  state.collapsed = true;
+  state.stats.collapsed = (state.stats.collapsed ?? 0) + 1;
+  return {
+    ok: false,
+    line: `You go down on the path. ${lost} marks lighter, and nothing watered — sleep it off before nightfall.`,
+  };
 }
 
 function animalOf(state, id) {
@@ -283,7 +315,7 @@ export function collect(state, animalId) {
   if (animal.produce <= 0) return { ok: false, line: `${animal.name} has nothing yet — feed it tonight.` };
   if (!spend(state, COST.collect)) return { ok: false, line: 'Too tired to bend down.' };
   const got = animal.produce;
-  state.crate[kind.produce] = (state.crate[kind.produce] ?? 0) + got;
+  crateAdd(state, kind.produce, gradeForAnimal(animal.hearts), got);
   state.stats.collected += got;
   animal.produce = 0;
   animal.hearts = Math.min(kind.heartsMax, animal.hearts + 1);
@@ -313,7 +345,7 @@ export function fish(state) {
   pond.stocked -= 1;
   if (rng() > 0.72) return { ok: true, line: 'Something took the float and let go. Nothing this time.' };
   const caught = pickFish(rng);
-  state.crate[caught.id] = (state.crate[caught.id] ?? 0) + 1;
+  crateAdd(state, caught.id, 0, 1);
   state.stats.caught += 1;
   return { ok: true, line: `A ${caught.name} — into the crate.` };
 }
@@ -333,12 +365,11 @@ export function gift(state) {
   const person = state.villager;
   if (!person) return { ok: false, line: 'Nobody is about.' };
   if (person.gifted) return { ok: false, line: `${person.name} has taken enough from you today.` };
-  const held = Object.entries(state.crate).find(([, count]) => count > 0);
+  const held = crateEntries(state)[0];
   if (!held) return { ok: false, line: 'The crate is empty — she would not take an empty hand.' };
   if (!spend(state, COST.gift)) return { ok: false, line: 'Too tired to walk over.' };
-  const [id] = held;
-  state.crate[id] -= 1;
-  if (state.crate[id] <= 0) delete state.crate[id];
+  const id = held.id;
+  crateTake(state, id, 1, held.grade);
   person.gifted = true;
   person.hearts = Math.min(10, person.hearts + 2);
   const good = crateItem(id);
@@ -369,7 +400,11 @@ export function sleep(state) {
 }
 
 /** The single entry point: a verb name, the state, and whatever the verb needs. */
+const WORK = new Set(['till', 'water', 'plant', 'harvest', 'refill', 'fert', 'feed', 'collect', 'pet', 'fish', 'gift', 'talk']);
+
 export function act(state, verb, payload = {}) {
+  // Nothing left in the tank is not a refusal — it is the day taking its payment.
+  if (WORK.has(verb) && state.energy <= 0) return collapse(state);
   switch (verb) {
     case 'till': return till(state, payload.at);
     case 'water': return water(state, payload.at);
@@ -387,7 +422,9 @@ export function act(state, verb, payload = {}) {
     case 'gift': return gift(state);
     case 'fert': return applyFert(state, payload.at);
     case 'deliver': return deliver(state, payload.orderId);
+    case 'cook': return cookDish(state, payload.dishId);
     case 'upgrade': return buyUpgrade(state, payload.key);
+    case 'collapse': return collapse(state);
     case 'compost': return buyFert(state);
     default: return { ok: false, line: 'Nothing happens.' };
   }
