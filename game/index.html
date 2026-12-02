@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sundial Hollow — a small gardening life</title>
+<link rel="stylesheet" href="./css/garden.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="world" width="1280" height="720"
+    aria-label="Sundial Hollow: a garden seen from above at an angle. Till soil, plant seeds, water the beds and harvest by the season."></canvas>
+
+  <header id="season-bar" class="panel">
+    <div class="season-head">
+      <span id="season-name">Spring</span>
+      <span id="year-label">Year 1</span>
+    </div>
+    <ol id="day-grid" aria-label="Season calendar, days one to twenty-eight"></ol>
+    <div class="season-foot">
+      <span id="weather-label">Clear sky</span>
+      <span id="clock-label">Morning</span>
+    </div>
+  </header>
+
+  <section id="seed-pouch" class="panel" aria-label="Seed inventory">
+    <h2>Seed pouch</h2>
+    <ul id="seed-list"></ul>
+  </section>
+
+  <section id="harvest-shelf" class="panel" aria-label="Harvest inventory and coin">
+    <h2>Harvest</h2>
+    <ul id="harvest-list"></ul>
+    <p class="coin-row"><span id="coin-total">0</span><span class="coin-word">marks</span></p>
+  </section>
+
+  <nav id="tool-belt" class="panel" aria-label="Tools"></nav>
+
+  <section id="hint-card" class="panel">
+    <p id="hint-text">Till a bed, plant a seed, water it, and sleep.</p>
+  </section>
+
+  <div id="toast-line" role="status" aria-live="polite"></div>
+  <div id="sleep-veil"></div>
+</main>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
