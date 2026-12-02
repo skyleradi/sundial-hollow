@@ -63,15 +63,19 @@ prize root is never averaged away by a handful of plain ones.
 
 | Grade | Worth | Earned by |
 | --- | --- | --- |
-| plain | ×1.00 | a crop that missed a night, or anything fished |
+| plain | ×1.00 | a crop that missed a night and never saw compost, or anything fished |
 | fine | ×1.35 | a square that drank on every night it grew |
-| prime | ×1.80 | every night watered **and** compost in the square |
-| prize | ×2.40 | the same, and an animal at nine hearts or more |
+| prime | ×1.80 | a composted square that missed a night |
+| prize | ×2.40 | every night watered **and** compost in the square |
 
 The stall and the board both pay the grade, so watering a square you mean to sell is
 not a chore — it is the difference between 52 and 70 marks on every Glowmoss. Eggs,
 milk and fish are graded by the animal instead: three hearts is fine, six is prime,
-nine is prize.
+nine is prize. Compost is what buys the top of the table: one sack (45 marks) turns a
+square's harvest from fine to prize, which is the whole reason the sack exists.
+
+With the **sickle** in hand a small bead hangs over every ripe plant — clay, leaf,
+amber, rose — so the grade is read off the bed before the cut, not after it.
 
 ## The kitchen
 
@@ -83,7 +87,7 @@ you spend the roots.
 | --- | --- | --- | --- |
 | Hollow broth | 2 crops + 1 egg | 1.7× the ingredients | 6 |
 | Marrow pie | 3 Marrowwort + 1 milk | 1.75× | 6 |
-| Market feast | 1 **prize** crop + 1 fish + 1 milk | 2.6× | 8 |
+| Market feast | 1 **prize** crop (composted, every night watered) + 1 fish + 1 milk | 2.6× | 8 |
 
 Cooking is all or nothing: a short crate changes nothing at all. Meals sit in the
 pantry at the worth they were made at, and dish notes on the board want them by name.
@@ -167,10 +171,12 @@ it with the chosen tool in hand.
 
 ## Screenshots
 
-`screenshots/cover.jpg`, `kitchen.jpg`, `barn.jpg` and `water.jpg` are real renders of
+`screenshots/cover.jpg`, `grade.jpg`, `kitchen.jpg` and `paddock.jpg` are real renders of
 this build, taken from the staged mornings in `game/js/shots.js` (`?shot=cover`,
-`?shot=kitchen`, `?shot=barn`, `?shot=water`) — the scenes are built by playing the
-game's own verbs, not posed by hand.
+`?shot=grade`, `?shot=kitchen`, `?shot=paddock`) — the scenes are built by playing the
+game's own verbs, not posed by hand. One shot per system, and no two share a camera: the
+whole hollow on a spring morning, a winter close-up of the beds with the grade beads, the
+kitchen sheet open on an autumn evening, and the paddock with the herd at ten hearts.
 
 ## Handing in
 

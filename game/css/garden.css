@@ -408,8 +408,9 @@ html, body {
 #toast-line.bad { background: rgba(120, 40, 24, 0.86); }
 
 #hint-card {
+  position: absolute;
   left: 18px;
-  top: 214px;
+  bottom: 16px;
   width: 236px;
   padding: 7px 10px 8px;
   background: rgba(250, 243, 226, 0.9);

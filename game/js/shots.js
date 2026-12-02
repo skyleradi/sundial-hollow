@@ -20,6 +20,11 @@ function sod() {
   return { tilled: false, water: 0, crop: null };
 }
 
+/** A square that was fed: compost is what lifts a crop to prime and prize. */
+function fed(cell) {
+  return { ...cell, fert: true };
+}
+
 /** Build the beds from nine short descriptions, one per row of each bed. */
 function bedsFrom(rows) {
   return rows.map((tiles, index) => ({ index, tiles }));
@@ -235,6 +240,63 @@ const SHOTS = {
       toast: 'Marrow pie out of the oven — worth 268 marks. The Harvest Fair is tomorrow.',
       ok: true,
       panel: 'kitchen',
+    };
+  },
+
+  /** Winter, leaning right in on the beds: every ripe plant wears the grade the sickle will cut at. */
+  grade() {
+    const state = base('Winter', 24, 512, { seeds: { ironkale: 3, frostbell: 2, hearthberry: 1 }, fert: 4 });
+    state.standing = 13;
+    state.beds = bedsFrom([
+      tiles([fed(planted('ironkale', 4, 2, 6)), planted('ironkale', 4, 2, 6), fed(planted('frostbell', 4, 2, 4)), planted('frostbell', 4, 1, 9),
+        fed(planted('hearthberry', 4, 2, 11)), planted('hearthberry', 4, 2, 7), planted('ironkale', 3, 1, 3), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([fed(planted('frostbell', 4, 2, 9)), fed(planted('ironkale', 4, 2, 6)), planted('hearthberry', 4, 1, 11), planted('ironkale', 4, 2, 2),
+        fed(planted('frostbell', 4, 1, 3)), planted('hearthberry', 3, 2, 6), bare(1), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('ironkale', 4, 2, 6), fed(planted('hearthberry', 4, 2, 11)), planted('frostbell', 4, 1, 8), bare(2),
+        sod(), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([fed(planted('ironkale', 4, 1, 4)), planted('frostbell', 4, 1, 9), planted('hearthberry', 4, 2, 10), bare(0),
+        sod(), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+    ]);
+    // The crate behind the beds: two prize Frostbell cut this morning, the rest as they came.
+    state.crate = { frostbell: { 0: 1, 1: 2, 3: 2 }, ironkale: { 0: 2, 1: 1 }, hearthberry: { 2: 1 } };
+    state.chosen = 'frostbell';
+    return {
+      state,
+      view: {
+        phase: 0.3, tool: 'sickle', heldWater: 0, gardener: { x: 704, y: 500, facing: 1 },
+        hover: { bedIndex: 1, row: 1, col: 0 }, camera: { x: 744, y: 382, scale: 2.35 },
+      },
+      hint: 'The bead over a ripe plant is the grade it will cut at — compost lifts it, a missed night drops it.',
+      toast: '+2 Frostbell prize to the crate. The stall pays 2.4× for those.',
+      ok: true,
+    };
+  },
+
+  /** Leaning in on the paddock: hearts, an egg in the straw, a pail by the cow. */
+  paddock() {
+    const state = base('Summer', 19, 634, { seeds: { emberroot: 2, brazzleberry: 1 } });
+    state.standing = 16;
+    state.animals = [
+      { id: 'pip', kind: 'hen', name: 'Pip', hearts: 10, fed: true, petted: true, produce: 1 },
+      { id: 'clover', kind: 'hen', name: 'Clover', hearts: 7, fed: true, petted: true, produce: 1 },
+      { id: 'buttercup', kind: 'cow', name: 'Buttercup', hearts: 9, fed: true, petted: true, produce: 1 },
+    ];
+    state.villager = { name: 'Maren', hearts: 9, talked: true, gifted: true, gift: 'milk' };
+    state.crate = { egg: { 1: 1, 3: 2 }, milk: { 2: 1, 3: 1 }, brazzleberry: { 0: 3, 1: 1 } };
+    state.chosen = 'brazzleberry';
+    return {
+      state,
+      view: {
+        phase: 0.3, tool: 'crate', heldWater: 0, gardener: { x: 352, y: 520, facing: -1 },
+        hover: null, camera: { x: 198, y: 468, scale: 2.15 },
+      },
+      hint: 'Ten hearts on Pip — her eggs cut at prize. Feed and pet the herd and the crate remembers.',
+      toast: '+1 Egg prize from Pip and +1 Milk prime from Buttercup.',
+      ok: true,
     };
   },
 

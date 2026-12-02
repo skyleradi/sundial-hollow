@@ -10,6 +10,7 @@ import {
   drawChicken, drawCoop, drawCow, drawHeart, drawPond, drawProduce, drawRod, drawVillager,
 } from './barn-art.js';
 import { CROP_BY_ID, WEATHERS } from './crops.js';
+import { gradeFor } from './quality.js';
 import { BED_COLS, BED_ROWS } from './state.js';
 
 export const VIEW_W = 1280;
@@ -431,11 +432,48 @@ function drawPour(ctx, state, view) {
   ctx.restore();
 }
 
+const GRADE_INK = ['#c3ab84', '#8fb47a', '#dfae57', '#c9748d'];
+
+/**
+ * The grade a ripe plant will cut at, hung above it as a small bead: plain clay, fine
+ * leaf, prime amber, prize rose with a ring. It is a promise the plant has already
+ * earned — the beads only show what the square's nights and compost have bought.
+ */
+function drawGradeBead(ctx, x, y, grade, time) {
+  const bob = Math.sin(time * 0.0021 + x * 0.04) * 1.1;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.fillStyle = 'rgba(255, 249, 231, 0.94)';
+  ctx.beginPath();
+  ctx.arc(0, 0, grade === 3 ? 5.6 : 4.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = GRADE_INK[grade] ?? GRADE_INK[0];
+  ctx.beginPath();
+  ctx.arc(0, 0, grade === 3 ? 4 : 3, 0, Math.PI * 2);
+  ctx.fill();
+  if (grade === 3) {
+    ctx.strokeStyle = 'rgba(255, 243, 205, 0.95)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** Paint one frame: sky, meadow, beds, standing pieces, weather and light. */
 export function drawScene(ctx, state, view) {
   const { time, phase } = view;
   const tint = SEASON_TINT[state.season] ?? SEASON_TINT.Spring;
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  // A shot may lean in on one corner of the hollow. The rules never look at this.
+  const cam = view.camera;
+  ctx.save();
+  if (cam) {
+    ctx.translate(VIEW_W / 2, VIEW_H / 2);
+    ctx.scale(cam.scale, cam.scale);
+    ctx.translate(-cam.x, -cam.y);
+  }
   drawSky(ctx, state.season, phase, time);
   drawHedge(ctx, state.season, time);
 
@@ -454,7 +492,14 @@ export function drawScene(ctx, state, view) {
       if (tile.tilled) drawSoil(ctx, pos.x, pos.y, LAYOUT.tileW - 5, LAYOUT.tileH - 4, tile.water);
       if (tile.crop) {
         const crop = CROP_BY_ID.get(tile.crop.id);
-        if (crop) drawCrop(ctx, crop, tile.crop.stage, pos.x, pos.y + 6, 1.55, time);
+        if (crop) {
+          drawCrop(ctx, crop, tile.crop.stage, pos.x, pos.y + 6, 1.55, time);
+          // Only a ripe plant has a grade to show, and only the sickle asks for it:
+          // the bead is what this square's nights and compost have already bought.
+          if (tile.crop.stage >= 4 && view.tool === 'sickle') {
+            drawGradeBead(ctx, pos.x + 14, pos.y - 26, gradeFor(tile, crop), time);
+          }
+        }
       }
     }
   }
@@ -548,4 +593,5 @@ export function drawScene(ctx, state, view) {
     }
     ctx.restore();
   }
+  ctx.restore();
 }

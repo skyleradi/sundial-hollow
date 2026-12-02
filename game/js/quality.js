@@ -83,13 +83,14 @@ export function crateEntries(state) {
 
 /**
  * What a crop earned while it grew: one point for a square that drank every night of
- * its life, one for compost, and — for a pail or an egg — up to two for the animal's
- * affection, which is why feeding and petting the herd shows up in the crate price.
+ * its life, two for compost — a prize root is a sack of compost and no missed night —
+ * and, for a pail or an egg, up to three for the animal's affection, which is why
+ * feeding and petting the herd shows up in the crate price.
  */
 export function gradeFor(tile, crop) {
   let points = 0;
   if ((tile?.nights ?? 0) >= (crop?.days ?? 0)) points += 1;
-  if (tile?.fert) points += 1;
+  if (tile?.fert) points += 2;
   return Math.min(3, points);
 }
 
