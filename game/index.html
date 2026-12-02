@@ -22,6 +22,18 @@
           <span id="day-label">Day 1</span>
           <span id="weather-label">Clear sky</span>
         </footer>
+        <p id="forecast">Next: — · — · —</p>
+      </section>
+
+      <section id="board" class="card">
+        <h2>Board</h2>
+        <ul id="order-list"></ul>
+        <footer id="shop">
+          <button type="button" data-shop="compost">Compost <b id="fert-count">2</b>@45</button>
+          <button type="button" data-shop="can">Can <b id="can-lv">1</b></button>
+          <button type="button" data-shop="hoe">Hoe <b id="hoe-lv">1</b></button>
+          <button type="button" data-shop="sickle">Sickle <b id="sickle-lv">1</b></button>
+        </footer>
       </section>
 
       <section id="purse" class="card">
@@ -29,6 +41,11 @@
         <div class="row"><span class="tag">Crate</span><strong id="crate-value">0</strong><span class="unit">marks</span></div>
         <div class="bar" title="Energy"><i id="energy-fill"></i><span id="energy-label">100</span></div>
         <div class="bar can" title="Water in the can"><i id="can-fill"></i><span id="can-label">12</span></div>
+      </section>
+
+      <section id="barn" class="card">
+        <h2>Homestead</h2>
+        <ul id="barn-list"></ul>
       </section>
 
       <section id="seed-pouch" class="card">
@@ -42,6 +59,8 @@
         <button class="slot" data-tool="seed"><canvas width="34" height="34"></canvas><em>3</em></button>
         <button class="slot" data-tool="sickle"><canvas width="34" height="34"></canvas><em>4</em></button>
         <button class="slot" data-tool="crate"><canvas width="34" height="34"></canvas><em>5</em></button>
+        <button class="slot" data-tool="rod"><canvas width="34" height="34"></canvas><em>6</em></button>
+        <button class="slot" data-tool="fert"><canvas width="34" height="34"></canvas><em>7</em></button>
       </section>
 
       <div id="toast-line"></div>

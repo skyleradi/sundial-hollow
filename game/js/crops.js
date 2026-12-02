@@ -85,6 +85,25 @@ export const CROPS = [
 
 export const CROP_BY_ID = new Map(CROPS.map((crop) => [crop.id, crop]));
 
+/**
+ * What the paddock and the pond put in the crate: eggs, milk and fish. They are goods,
+ * not crops — nothing sows them — but the stall pays for them like anything else.
+ */
+export const GOODS = [
+  { id: 'egg', name: 'Egg', sellPrice: 34, note: 'One warm egg from the straw.' },
+  { id: 'milk', name: 'Milk', sellPrice: 88, note: 'A pail from Buttercup, still steaming.' },
+  { id: 'carp', name: 'Mud carp', sellPrice: 38, note: 'Small, patient, and always biting.' },
+  { id: 'trout', name: 'Speckled trout', sellPrice: 64, note: 'Quick silver out of the pond.' },
+  { id: 'eel', name: 'Silver eel', sellPrice: 120, note: 'Rare, slippery, and worth the wait.' },
+];
+
+export const GOOD_BY_ID = new Map(GOODS.map((good) => [good.id, good]));
+
+/** Anything the crate can hold, crop or good. */
+export function crateItem(id) {
+  return CROP_BY_ID.get(id) ?? GOOD_BY_ID.get(id) ?? null;
+}
+
 /** The three crops a season offers at the stall's seed tray. */
 export function seedsForSeason(season) {
   return CROPS.filter((crop) => crop.season === season);

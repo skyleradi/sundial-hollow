@@ -2,7 +2,9 @@
 // the crate, and it owns the one rule that matters: a crop advances only on a day it
 // drank. Everything else in the game asks this file what is true.
 
-import { CROP_BY_ID, DAYS_IN_SEASON, FESTIVALS, SEASONS, WEATHERS, cropsForSeason } from './crops.js';
+import { CROP_BY_ID, DAYS_IN_SEASON, FESTIVALS, SEASONS, WEATHERS, crateItem, cropsForSeason } from './crops.js';
+import { newAnimals, newVillager, nightPass } from './life.js';
+import { makeOrders, refreshOrders } from './orders.js';
 
 export const BED_COLS = 4;
 export const BED_ROWS = 3;
@@ -42,7 +44,7 @@ export function newGame(seed = 1) {
   for (const crop of starter) seeds[crop.id] = 0;
   seeds[starter[0].id] = 6;
   seeds[starter[1].id] = 2;
-  return {
+  const game = {
     seed,
     rng: seed,
     season: 'Spring',
@@ -59,9 +61,42 @@ export function newGame(seed = 1) {
     seeds,
     crate: {},
     beds,
-    stats: { planted: 0, watered: 0, harvested: 0, sold: 0, slept: 0 },
+    animals: newAnimals(),
+    villager: newVillager(),
+    pond: { stocked: 4 },
+    fert: 2,
+    upgrades: { can: 1, hoe: 1, sickle: 1 },
+    orders: [],
+    forecast: [],
+    stats: { planted: 0, watered: 0, harvested: 0, sold: 0, slept: 0, collected: 0, caught: 0, filled: 0, missed: 0 },
     lastLine: '',
   };
+  game.orders = makeOrders(game);
+  game.forecast = forecastFor(game, 3);
+  return game;
+}
+
+/**
+ * The sky for the next few days, rolled exactly the way the night will roll it, so the
+ * calendar can be trusted: same seed, same day, same first draw.
+ */
+export function forecastFor(state, days = 3) {
+  const out = [];
+  let day = state.day;
+  let year = state.year;
+  let slept = state.stats.slept;
+  for (let i = 0; i < days; i += 1) {
+    const rng = makeRng(state.seed + day * 31 + year * 977 + slept * 7);
+    const roll = rng();
+    out.push(roll > 0.82 ? 'rain' : roll > 0.62 ? 'cloudy' : 'clear');
+    day += 1;
+    slept += 1;
+    if (day > DAYS_IN_SEASON) {
+      day = 1;
+      year += 1;
+    }
+  }
+  return out;
 }
 
 /** Every tilled square in the garden, flattened, for the growth pass. */
@@ -92,7 +127,7 @@ export function canAfford(state, crop) {
 export function crateValue(state) {
   let total = 0;
   for (const [id, count] of Object.entries(state.crate)) {
-    const crop = CROP_BY_ID.get(id);
+    const crop = crateItem(id);
     if (crop && count > 0) total += priceOf(crop, state.season, state.day) * count;
   }
   return total;
@@ -125,8 +160,9 @@ export function advanceDay(state) {
     const crop = CROP_BY_ID.get(tile.crop.id);
     if (!crop) continue;
     const drinks = tile.water > 0;
-    if (drinks && tile.crop.stage < 4 && tile.crop.stage < (crop.days + 1)) {
-      tile.crop.stage = Math.min(4, tile.crop.stage + 1);
+    const push = drinks ? (tile.fert ? 2 : 1) : 0;
+    if (push > 0 && tile.crop.stage < 4) {
+      tile.crop.stage = Math.min(4, tile.crop.stage + push);
       grown.push({ id: crop.id, stage: tile.crop.stage });
     }
     if (tile.crop.stage === 4 && crop.regrow > 0 && tile.crop.regrow > 0) {
@@ -163,8 +199,12 @@ export function advanceDay(state) {
 
   state.energy = state.energyMax;
   state.stats.slept += 1;
+  const missed = refreshOrders(state);
+  if (missed > 0) state.stats.missed += missed;
+  state.forecast = forecastFor(state, 3);
+  const laid = nightPass(state, rng);
   state.lastLine = `${sky === 'rain' ? 'Rain' : sky === 'cloudy' ? 'Cloud' : 'Sun'} over ${state.season}, day ${state.day}.`;
-  return { grown, weather: sky };
+  return { grown, weather: sky, laid };
 }
 
 /** A tile a click landed on, or null when the point is outside every bed. */

@@ -6,6 +6,9 @@ import {
   drawCottage, drawCrop, drawFence, drawFlower, drawSoil, drawStall, drawStone,
   drawTree, drawTuft, drawWateringCan, drawWell, shade,
 } from './art.js';
+import {
+  drawChicken, drawCoop, drawCow, drawHeart, drawPond, drawProduce, drawRod, drawVillager,
+} from './barn-art.js';
 import { CROP_BY_ID, WEATHERS } from './crops.js';
 import { BED_COLS, BED_ROWS } from './state.js';
 
@@ -25,6 +28,17 @@ export const LAYOUT = {
   well: { x: 958, y: 552 },
   stall: { x: 1096, y: 382 },
   cottage: { x: 146, y: 302 },
+  paddock: { x: 40, y: 330, w: 252, h: 140 },
+  coop: { x: 104, y: 392 },
+  pond: { x: 424, y: 648, rx: 146, ry: 44 },
+  villager: { x: 726, y: 606 },
+};
+
+/** Where each animal stands: the paddock's own little stage. */
+export const ANIMAL_SPOTS = {
+  pip: { x: 206, y: 418, scale: 0.92 },
+  clover: { x: 136, y: 448, scale: 0.88 },
+  buttercup: { x: 252, y: 462, scale: 0.9 },
 };
 
 const SEASON_TINT = {
@@ -69,6 +83,39 @@ export function inWell(px, py) {
 export function inStall(px, py) {
   const { x, y } = LAYOUT.stall;
   return px > x - 74 && px < x + 74 && py > y - 104 && py < y + 12;
+}
+
+/** The paddock: coop, straw and three animals in one clickable yard. */
+export function inPaddock(px, py) {
+  const p = LAYOUT.paddock;
+  return px > p.x && px < p.x + p.w && py > p.y && py < p.y + p.h;
+}
+
+/** Which animal a point in the paddock belongs to: the nearest one. */
+export function animalAt(state, px, py) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const animal of state.animals ?? []) {
+    const spot = ANIMAL_SPOTS[animal.id];
+    if (!spot) continue;
+    const dist = Math.hypot(px - spot.x, py - (spot.y - 12));
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = animal;
+    }
+  }
+  return best;
+}
+
+export function inPond(px, py) {
+  const { x, y, rx, ry } = LAYOUT.pond;
+  const dx = (px - x) / (rx + 12);
+  const dy = (py - y) / (ry + 12);
+  return dx * dx + dy * dy <= 1;
+}
+
+export function inVillager(px, py) {
+  return Math.hypot(px - LAYOUT.villager.x, py - (LAYOUT.villager.y - 24)) < 30;
 }
 
 /** The grass is drawn once into a canvas of its own, then reused every frame. */
@@ -275,6 +322,16 @@ function drawGardener(ctx, x, y, tool, facing, time) {
     ctx.beginPath();
     ctx.arc(26, -10, 9, Math.PI * 1.15, Math.PI * 1.95);
     ctx.stroke();
+  } else if (tool === 'rod') {
+    drawRod(ctx, 20, -14, 0.95);
+  } else if (tool === 'fert') {
+    ctx.fillStyle = '#cbb98a';
+    ctx.beginPath();
+    ctx.roundRect(12, -22, 15, 17, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#9a8a5e';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
   } else {
     ctx.fillStyle = '#c8a76a';
     ctx.beginPath();
@@ -314,6 +371,66 @@ function drawDaylight(ctx, phase) {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 }
 
+/** The paddock: a straw floor, a low rail fence and the coop behind it. */
+function drawPaddock(ctx, state) {
+  const p = LAYOUT.paddock;
+  ctx.fillStyle = 'rgba(198, 170, 108, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(p.x + p.w / 2, p.y + p.h * 0.74, p.w * 0.47, p.h * 0.33, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(216, 186, 114, 0.8)';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 28; i += 1) {
+    const x = p.x + 16 + ((i * 37) % (p.w - 32));
+    const y = p.y + 42 + ((i * 53) % (p.h - 56));
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 5, y - 3);
+    ctx.stroke();
+  }
+  drawFence(ctx, p.x + 6, p.x + p.w - 6, p.y + 18, '#dcc79c');
+}
+
+/** A tipped can: the arc of water, the splash, and the dark square it lands on. */
+function drawPour(ctx, state, view) {
+  const at = state.pourAt;
+  if (!at || !(view.pour > 0)) return;
+  const target = tilePos(at.bedIndex ?? at.bed, at.row, at.col);
+  const g = view.gardener ?? { x: target.x, y: target.y + 60, facing: 1 };
+  const sx = g.x + g.facing * 14;
+  const sy = g.y - 40;
+  const tx = target.x;
+  const ty = target.y - 4;
+  const midX = (sx + tx) / 2;
+  const midY = Math.min(sy, ty) - 16;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(126,196,222,0.6)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.quadraticCurveTo(midX, midY, tx, ty);
+  ctx.stroke();
+  for (let i = 1; i <= 4; i += 1) {
+    const t = i / 5;
+    const x = (1 - t) ** 2 * sx + 2 * (1 - t) * t * midX + t * t * tx;
+    const y = (1 - t) ** 2 * sy + 2 * (1 - t) * t * midY + t * t * ty;
+    ctx.fillStyle = i % 2 ? 'rgba(158,214,236,0.95)' : 'rgba(206,238,248,0.95)';
+    ctx.beginPath();
+    ctx.arc(x, y, 2.5 - i * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(70,54,34,0.26)';
+  ctx.beginPath();
+  ctx.ellipse(tx, ty + 7, 17, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(206,238,248,0.9)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(tx, ty + 6, 9, 3.2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Paint one frame: sky, meadow, beds, standing pieces, weather and light. */
 export function drawScene(ctx, state, view) {
   const { time, phase } = view;
@@ -326,6 +443,8 @@ export function drawScene(ctx, state, view) {
   ctx.drawImage(ground, 0, LAYOUT.horizon - 12);
   drawPath(ctx, state.season);
   drawFence(ctx, 866, 1272, 318, '#efe0bd');
+  drawPaddock(ctx, state);
+  drawPond(ctx, LAYOUT.pond, time, state.pond?.stocked ?? 0);
 
   const bedSort = LAYOUT.beds.map((bed, i) => ({ bed, i })).sort((a, b) => a.bed.y - b.bed.y);
   for (const { bed, i } of bedSort) {
@@ -343,17 +462,41 @@ export function drawScene(ctx, state, view) {
   const props = [
     { y: LAYOUT.well.y, paint: () => drawWell(ctx, LAYOUT.well.x, LAYOUT.well.y, 1.12) },
     { y: LAYOUT.stall.y, paint: () => drawStall(ctx, LAYOUT.stall.x, LAYOUT.stall.y, 1.28) },
+    { y: LAYOUT.coop.y, paint: () => drawCoop(ctx, LAYOUT.coop.x, LAYOUT.coop.y, 0.88) },
     { y: LAYOUT.cottage.y + 4, paint: () => drawCottage(ctx, LAYOUT.cottage.x, LAYOUT.cottage.y, 1.02) },
     { y: 336, paint: () => drawTree(ctx, 872, 336, 0.78, shade(tint.leaf, -6), time) },
     { y: 328, paint: () => drawTree(ctx, 1214, 328, 1.02, tint.leaf, time) },
     { y: 470, paint: () => drawTree(ctx, 1252, 470, 0.84, shade(tint.leaf, -10), time) },
   ];
+  for (const animal of state.animals ?? []) {
+    const spot = ANIMAL_SPOTS[animal.id];
+    if (!spot) continue;
+    props.push({
+      y: spot.y,
+      paint: () => {
+        if (animal.kind === 'cow') drawCow(ctx, spot.x, spot.y, spot.scale, time);
+        else drawChicken(ctx, spot.x, spot.y, spot.scale, time);
+        if (animal.produce > 0) {
+          const twin = animal.kind === 'cow';
+          drawProduce(ctx, twin ? 'milk' : 'egg', spot.x + (twin ? 26 : 15), spot.y - (twin ? 40 : 12), 5);
+        }
+        if (animal.hearts >= 8) drawHeart(ctx, spot.x - 14, spot.y - (animal.kind === 'cow' ? 34 : 26), 3.4, '#c8465a');
+      },
+    });
+  }
+  if (state.villager) {
+    props.push({
+      y: LAYOUT.villager.y,
+      paint: () => drawVillager(ctx, LAYOUT.villager.x, LAYOUT.villager.y, -1, time, state.villager.hearts),
+    });
+  }
   if (view.gardener) {
     const g = view.gardener;
     props.push({ y: g.y, paint: () => drawGardener(ctx, g.x, g.y, view.tool, g.facing, time) });
   }
   props.sort((a, b) => a.y - b.y);
   for (const prop of props) prop.paint();
+  drawPour(ctx, state, view);
 
   for (let i = 0; i < 26; i += 1) {
     const x = 40 + ((i * 197) % (VIEW_W - 80));

@@ -7,9 +7,10 @@
 An entry for [make.fun's best gardening game bounty](https://make.fun/bounty/best-gardening-game-20261201-2200), made by [@skyleradi](https://make.fun/u/skyleradi).
 
 
-A small gardening life for the browser: four beds, five tools, four seasons and a
-calendar that never stops turning. Everything you see is drawn at run time from
-paths and gradients, so the whole game is text — there is not one image file in it.
+A small gardening life for the browser: four beds, six tools, four seasons, a paddock
+with two hens and a cow, a pond that refills overnight, and a neighbour who walks the
+path. Everything you see is drawn at run time from paths and gradients, so the whole
+game is text — there is not one image file in it.
 
 Open `game/index.html` from a local server (the modules are ES modules, so `file://`
 will not do):
@@ -28,6 +29,32 @@ node serve.ts --port 8477     # then open http://127.0.0.1:8477/
   fence buys the lot at the season's price.
 - Seeds cost marks; marks come from harvests. The purses closes the loop, so the
   only way to grow the garden is to sell what it gives you.
+
+## The paddock and the pond
+
+The garden is only half the income. In the paddock, **Pip** and **Clover** the hens and
+**Buttercup** the cow each give one thing a day — but only if you **fed** them the night
+before, and only if you remember to **collect** it. Feed costs three energy and leaves
+an egg or a pail of milk in the straw by morning; a second visit to the same animal in
+one day does nothing but warm it to you. Hearts go up when you feed, collect or simply
+**pet** an animal, and an animal at eight hearts or more starts leaving a second egg.
+
+The **pond** holds four to six fish a day and empties as you cast, then fills again
+overnight. Fishing costs five energy and the day decides what bites — mostly carp,
+sometimes a trout, rarely a silver eel. **Maren** walks the path by the pond: a word at
+the fence once a day, or a gift out of the crate, and she remembers it in hearts.
+
+| Good | From | Sells for |
+| --- | --- | --- |
+| Egg | hens, when fed | 34 |
+| Milk | the cow, when fed | 88 |
+| Mud carp | the pond | 38 |
+| Speckled trout | the pond | 64 |
+| Silver eel | the pond | 120 |
+
+Eggs, milk and fish go in the same crate as the crops and the stall buys them at the
+same fair-day bonus, so a paddock run and a pond run are real alternatives to another
+bed of Ambergourd.
 
 ## The catalogue
 
@@ -49,18 +76,49 @@ node serve.ts --port 8477     # then open http://127.0.0.1:8477/
 Slow crops pay more per square, but they hold a bed for a whole season; quick ones
 keep the crate moving. That trade is the game.
 
+## The board, the smith, and the compost
+
+The card by your left elbow is the hollow's **board**. Three notes stand on it at any
+time: somebody wants a number of a named crop or good — Marrowwort, Sunbell, eggs, milk,
+a trout — before a day that is printed on the note, and pays half as much again as the
+stall would. Click a note to deliver from the crate; the note is torn off and a fresh one
+takes its place the same morning. A note left past its day is struck out and costs you
+standing, so read the board before you plant, not after.
+
+Under the notes sit the **smith's few improvements**, bought with marks:
+
+| What | Level 2 | Level 3 |
+| --- | --- | --- |
+| Watering can | two squares per pour | the whole row |
+| Hoe | two squares broken | the whole row |
+| Sickle | two squares cut | the whole row |
+
+A row-wide sickle is how a four-square bed gets cut for three energy instead of twelve,
+and a row-wide can is how a dry morning stops eating the whole day. The **compost** is
+the other half of that economy: 45 marks a sack, worked into a tilled square with the
+sack tool (`7`), and the crop on that square grows twice as fast and yields one more at
+harvest. Compost is spent when the square is cut, so put it where the crop is expensive.
+
+The almanac prints the next three skies under the date. The forecast is not decoration:
+it is the same roll the night will use, so a stretch of rain is three days you need not
+carry the can for, and a clear run is three days the beds will be thirsty.
+
 ## Controls
 
-`1`–`5` pick a tool, click a square to use it, click the **well** to fill the can,
-click the **stall** to sell the crate, `N` to sleep, `R` to refill, `Esc` to close a
-panel. The pointer hovers a square and the gardener steps up to it with the chosen
-tool in hand.
+`1`–`7` pick a tool (`1` hoe, `2` can, `3` seed, `4` sickle, `5` crate, `6` rod, `7`
+compost sack), click a
+square to use it, click the **well** to fill the can, the **stall** to sell the crate,
+the **paddock** to feed, collect from or pet an animal, the **pond** to cast, and
+**Maren** to talk. `N` sleeps, `F` fishes without moving the mouse, `T` talks, `R`
+refills, `Esc` closes a panel. The pointer hovers a square and the gardener steps up to
+it with the chosen tool in hand.
 
 ## Screenshots
 
-`shots/` in the kit's terms — `screenshots/cover.jpg`, `water.jpg`, `harvest.jpg`,
-`dusk.jpg` — are real renders of this build, taken from the four staged mornings in
-`game/js/shots.js` (`?shot=cover`, `?shot=water`, `?shot=harvest`, `?shot=dusk`).
+`screenshots/cover.jpg`, `barn.jpg`, `water.jpg` and `pond.jpg` are real renders of this
+build, taken from the staged mornings in `game/js/shots.js` (`?shot=cover`, `?shot=barn`,
+`?shot=water`, `?shot=pond`) — the scenes are built by playing the game's own verbs, not
+posed by hand.
 
 ## Handing in
 

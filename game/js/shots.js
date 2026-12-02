@@ -43,7 +43,7 @@ function base(season, day, gold, extra = {}) {
   state.energy = 100;
   state.can = 12;
   state.weather = 'clear';
-  state.stats = { planted: 18, watered: 41, harvested: 12, sold: 486, slept: day + 20 };
+  state.stats = { planted: 18, watered: 41, harvested: 12, sold: 486, slept: day + 20, collected: 6, caught: 4, filled: 2, missed: 0 };
   Object.assign(state, extra);
   return state;
 }
@@ -81,6 +81,7 @@ const SHOTS = {
   water() {
     const state = base('Spring', 9, 186, { seeds: { dewpea: 3, sunbell: 2, marrowwort: 1 }, can: 4 });
     state.weather = 'cloudy';
+    state.pourAt = { bedIndex: 2, row: 0, col: 2 };
     state.beds = bedsFrom([
       tiles([planted('dewpea', 2, 2), planted('dewpea', 3, 2), planted('sunbell', 1, 2), planted('sunbell', 2, 1),
         bare(2), planted('marrowwort', 1, 1), bare(0), sod(),
@@ -97,7 +98,7 @@ const SHOTS = {
     ]);
     return {
       state,
-      view: { phase: 0.22, tool: 'can', heldWater: 1, gardener: { x: 306, y: 356, facing: 1 }, hover: { bedIndex: 2, row: 0, col: 2 } },
+      view: { phase: 0.22, tool: 'can', heldWater: 1, pour: 1, pourFrozen: true, gardener: { x: 306, y: 356, facing: 1 }, hover: { bedIndex: 2, row: 0, col: 2 } },
       hint: 'Watering can — one square per click. The well sits by the stall.',
       toast: 'Watered — the square will drink tonight (2/2).',
       ok: true,
@@ -156,6 +157,76 @@ const SHOTS = {
       view: { phase: 0.68, tool: 'seed', heldWater: 0, gardener: { x: 660, y: 462, facing: -1 }, hover: { bedIndex: 1, row: 0, col: 0 } },
       hint: 'Autumn, day 7. The Harvest Fair is tomorrow — the stall pays 40% more.',
       toast: 'Dusk over the hollow. Everything watered is ready to grow.',
+      ok: true,
+    };
+  },
+
+  /** The paddock: two hens and a cow, hearts up, eggs and a pail in the straw. */
+  barn() {
+    const state = base('Spring', 18, 344, { seeds: { dewpea: 3, sunbell: 2, marrowwort: 1 } });
+    state.beds = bedsFrom([
+      tiles([planted('dewpea', 4, 1), planted('dewpea', 3, 2), planted('sunbell', 2, 2), bare(1),
+        planted('marrowwort', 3, 2), bare(0), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('sunbell', 4, 1), planted('marrowwort', 3, 2), planted('dewpea', 2, 1), bare(2),
+        planted('sunbell', 1, 2), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('dewpea', 4, 2), planted('marrowwort', 4, 1), bare(1), sod(),
+        sod(), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('sunbell', 3, 2), planted('dewpea', 1, 2), bare(0), sod(),
+        sod(), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+    ]);
+    state.crate = { dewpea: 4, egg: 2 };
+    state.animals = [
+      { id: 'pip', kind: 'hen', name: 'Pip', hearts: 8, fed: true, petted: true, produce: 2 },
+      { id: 'clover', kind: 'hen', name: 'Clover', hearts: 5, fed: true, petted: false, produce: 1 },
+      { id: 'buttercup', kind: 'cow', name: 'Buttercup', hearts: 9, fed: true, petted: true, produce: 2 },
+    ];
+    state.villager = { name: 'Maren', hearts: 7, talked: false, gifted: false, gift: '' };
+    state.pond = { stocked: 5 };
+    state.chosen = 'dewpea';
+    return {
+      state,
+      view: { phase: 0.24, tool: 'crate', heldWater: 0, gardener: { x: 168, y: 460, facing: 1 }, hover: null },
+      hint: 'Pip and Buttercup left an egg and a pail in the straw — click the paddock to take them.',
+      toast: '+2 Egg from Pip and +2 Milk from Buttercup. The stall pays for both.',
+      ok: true,
+    };
+  },
+
+  /** The pond on a fair day: rod in hand, fish rising, the stall paying more. */
+  pond() {
+    const state = base('Summer', 21, 512, { seeds: { brazzleberry: 3, thistlecorn: 2, emberroot: 1 } });
+    state.beds = bedsFrom([
+      tiles([planted('brazzleberry', 4, 2), planted('brazzleberry', 3, 2), planted('thistlecorn', 3, 1), planted('emberroot', 4, 2),
+        planted('brazzleberry', 2, 2), planted('emberroot', 3, 1), bare(1), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('thistlecorn', 4, 1), planted('emberroot', 3, 2), planted('brazzleberry', 4, 2), bare(2),
+        planted('thistlecorn', 2, 1), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('emberroot', 4, 1), planted('brazzleberry', 3, 1), planted('thistlecorn', 3, 2), bare(1),
+        bare(0), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+      tiles([planted('brazzleberry', 4, 2), planted('emberroot', 2, 2), bare(2), sod(),
+        sod(), sod(), sod(), sod(),
+        sod(), sod(), sod(), sod()]),
+    ]);
+    state.crate = { brazzleberry: 6, carp: 2 };
+    state.pond = { stocked: 5 };
+    state.animals = [
+      { id: 'pip', kind: 'hen', name: 'Pip', hearts: 8, fed: false, petted: false, produce: 1 },
+      { id: 'clover', kind: 'hen', name: 'Clover', hearts: 6, fed: false, petted: false, produce: 0 },
+      { id: 'buttercup', kind: 'cow', name: 'Buttercup', hearts: 9, fed: false, petted: false, produce: 0 },
+    ];
+    state.villager = { name: 'Maren', hearts: 8, talked: true, gifted: false, gift: '' };
+    state.chosen = 'brazzleberry';
+    return {
+      state,
+      view: { phase: 0.42, tool: 'rod', heldWater: 0, gardener: { x: 404, y: 586, facing: 1 }, hover: null },
+      hint: 'Longlight Fair — the stall pays 30% more. Five fish are rising in the pond.',
+      toast: 'A Speckled trout — into the crate. The fair pays for that too.',
       ok: true,
     };
   },

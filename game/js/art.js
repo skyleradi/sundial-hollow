@@ -405,6 +405,44 @@ export function drawToolGlyph(ctx, tool, w, h) {
     ctx.beginPath();
     ctx.arc(2, -6, 10, Math.PI * 0.15, Math.PI * 1.05);
     ctx.stroke();
+  } else if (tool === 'rod') {
+    ctx.strokeStyle = '#8a6236';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-10, 14);
+    ctx.lineTo(7, -14);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(240, 240, 236, 0.9)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(7, -14);
+    ctx.lineTo(15, 2);
+    ctx.stroke();
+    ctx.fillStyle = '#c8465a';
+    ctx.beginPath();
+    ctx.arc(15, 4, 2.6, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#c8ccd0';
+    ctx.beginPath();
+    ctx.arc(1, 4, 2.2, 0, TAU);
+    ctx.fill();
+  } else if (tool === 'fert') {
+    ctx.fillStyle = '#cbb98a';
+    ctx.beginPath();
+    ctx.roundRect(-9, -6, 18, 18, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#9a8a5e';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#6f8f4a';
+    ctx.beginPath();
+    ctx.ellipse(0, -8, 6, 3.4, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#4a6b32';
+    ctx.beginPath();
+    ctx.arc(-2, 3, 1.5, 0, TAU);
+    ctx.arc(3, 7, 1.2, 0, TAU);
+    ctx.fill();
   } else {
     ctx.fillStyle = '#a97d45';
     ctx.beginPath();

@@ -3,9 +3,10 @@
 
 import { CROP_BY_ID } from './crops.js';
 import { attachInput } from './input.js';
-import { VIEW_H, VIEW_W, drawScene, hitTile, tilePos } from './render.js';
+import { VIEW_H, VIEW_W, animalAt, drawScene, hitTile, inPaddock, inPond, inVillager, tilePos } from './render.js';
 import { buildShot } from './shots.js';
-import { loadGame, newGame, saveGame } from './state.js';
+import { makeOrders } from './orders.js';
+import { forecastFor, loadGame, newGame, saveGame } from './state.js';
 import * as ui from './ui.js';
 import * as world from './world.js';
 
@@ -48,7 +49,11 @@ function useTool(at) {
   if (view.tool === 'hoe') return say(world.act(state, 'till', { at }));
   if (view.tool === 'can') {
     const result = say(world.act(state, 'water', { at }));
-    if (result.ok) view.heldWater = 1;
+    if (result.ok) {
+      view.heldWater = 1;
+      view.pour = 1;
+      state.pourAt = at;
+    }
     return result;
   }
   if (view.tool === 'seed') {
@@ -56,6 +61,7 @@ function useTool(at) {
     return say(world.act(state, 'plant', { at, cropId: state.chosen }));
   }
   if (view.tool === 'sickle') return say(world.act(state, 'harvest', { at }));
+  if (view.tool === 'fert') return say(world.act(state, 'fert', { at }));
   const tile = state.beds[at.bedIndex].tiles.find((t) => t.row === at.row && t.col === at.col);
   if (tile && tile.crop && tile.crop.stage === 4) {
     view.tool = 'sickle';
@@ -83,6 +89,27 @@ attachInput(canvas, {
     view.heldWater = 0;
     if (result.ok) saveGame(state);
   },
+  paddock(p) {
+    const animal = animalAt(state, p.x, p.y);
+    if (!animal) return say({ ok: false, line: 'Only straw and the coop there.' });
+    view.gardener = { x: animal.kind === 'cow' ? 300 : 288, y: animal.kind === 'cow' ? 456 : 448, facing: -1 };
+    if (animal.produce > 0) return say(world.act(state, 'collect', { animalId: animal.id }));
+    if (!animal.fed) return say(world.act(state, 'feed', { animalId: animal.id }));
+    return say(world.act(state, 'pet', { animalId: animal.id }));
+  },
+  villager() {
+    view.gardener = { x: 690, y: 606, facing: 1 };
+    return say(world.act(state, 'talk'));
+  },
+  gift() {
+    view.gardener = { x: 690, y: 606, facing: 1 };
+    return say(world.act(state, 'gift'));
+  },
+  pond() {
+    view.gardener = { x: 404, y: 586, facing: 1 };
+    view.heldWater = 0;
+    return say(world.act(state, 'fish'));
+  },
   away() {
     ui.hint(ui.hintFor(state));
   },
@@ -90,6 +117,30 @@ attachInput(canvas, {
     view.pointer = p;
     view.hover = at;
     if (!at) {
+      if (inPaddock(p.x, p.y)) {
+        const animal = animalAt(state, p.x, p.y);
+        if (animal) {
+          const need = animal.produce > 0
+            ? 'something in the straw — click to take it'
+            : animal.fed ? 'fed, and glad of the company' : 'hungry — click to feed it';
+          ui.hint(`${animal.name}, the ${animal.kind} — ${need}.`);
+        } else {
+          ui.hint('The coop and the straw yard. The animals wait by the fence rail.');
+        }
+        return;
+      }
+      if (inVillager(p.x, p.y)) {
+        ui.hint(state.villager.talked
+          ? `${state.villager.name} has time for one more thing — a gift from the crate.`
+          : `${state.villager.name} is at the fence. Click to talk.`);
+        return;
+      }
+      if (inPond(p.x, p.y)) {
+        ui.hint(state.tool === 'rod'
+          ? `The pond — ${state.pond?.stocked ?? 0} fish rising. Click to cast.`
+          : 'The pond. Take the rod (6) and click the water to fish.');
+        return;
+      }
       ui.hint(ui.hintFor(state));
       return;
     }
@@ -134,6 +185,7 @@ attachInput(canvas, {
       seed: 'Seed pouch — click a tilled square to sow.',
       sickle: 'Sickle — cut what is ripe and it goes to the crate.',
       crate: 'Crate — click the stall counter to sell, or a ripe square to cut it.',
+      rod: 'Rod in hand — click the pond to cast. F casts without moving the mouse.',
     };
     ui.hint(lines[name] ?? '');
   },
@@ -150,9 +202,28 @@ attachInput(canvas, {
     say(world.act(state, 'sell'));
   },
   help() {
-    ui.toast('Keys: 1 hoe · 2 can · 3 seed · 4 sickle · 5 crate · N night · Q sell', true);
+    ui.toast('Keys: 1 hoe · 2 can · 3 seed · 4 sickle · 5 crate · 6 rod · N night · Q sell · F fish · T talk · G gift', true);
   },
 });
+
+// The board: a note is a delivery, a shop button is a purchase.
+const orderList = document.getElementById('order-list');
+if (orderList) {
+  orderList.addEventListener('click', (event) => {
+    const li = event.target.closest('li[data-order]');
+    if (li) say(world.act(state, 'deliver', { orderId: li.dataset.order }));
+  });
+}
+
+const shop = document.getElementById('shop');
+if (shop) {
+  shop.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-shop]');
+    if (!button) return;
+    if (button.dataset.shop === 'compost') say(world.act(state, 'compost'));
+    else say(world.act(state, 'upgrade', { key: button.dataset.shop }));
+  });
+}
 
 ui.initTools(state);
 ui.sync(state);
@@ -163,6 +234,7 @@ function frame(now) {
   view.time = now;
   if (view.phase < 0.72) view.phase += 0.000012 * 16;
   if (view.heldWater > 0) view.heldWater = Math.max(0, view.heldWater - 0.004);
+  if (view.pour > 0 && !view.pourFrozen) view.pour = Math.max(0, view.pour - 0.010);
   drawScene(ctx, state, view);
   raf = requestAnimationFrame(frame);
 }
@@ -179,6 +251,8 @@ window.__hollow = {
     Object.assign(state, shot.state);
     Object.assign(view, shot.view);
     state.tool = view.tool;
+    state.orders = makeOrders(state);
+    state.forecast = forecastFor(state, 3);
     ui.sync(state);
     ui.hint(shot.hint ?? ui.hintFor(state));
     if (shot.toast) ui.toast(shot.toast, shot.ok ?? true);

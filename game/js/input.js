@@ -2,7 +2,7 @@
 // The canvas is scaled to fit the window, so every point is converted back to the
 // drawing's own 1280×720 space before it is used.
 
-import { VIEW_H, VIEW_W, hitTile, inStall, inWell } from './render.js';
+import { VIEW_H, VIEW_W, hitTile, inPaddock, inPond, inStall, inVillager, inWell } from './render.js';
 
 export function attachInput(canvas, handlers) {
   const toView = (event) => {
@@ -30,6 +30,9 @@ export function attachInput(canvas, handlers) {
     else if (inWell(p.x, p.y)) handlers.well();
     else if (inStall(p.x, p.y)) handlers.stall();
     else if (overCottage(p)) handlers.cottage();
+    else if (inPaddock(p.x, p.y)) handlers.paddock(p);
+    else if (inVillager(p.x, p.y)) handlers.villager();
+    else if (inPond(p.x, p.y)) handlers.pond(p);
     else handlers.away();
   });
 
@@ -49,7 +52,7 @@ export function attachInput(canvas, handlers) {
     });
   }
 
-  const numbers = { 1: 'hoe', 2: 'can', 3: 'seed', 4: 'sickle', 5: 'crate' };
+  const numbers = { 1: 'hoe', 2: 'can', 3: 'seed', 4: 'sickle', 5: 'crate', 6: 'rod', 7: 'fert' };
   window.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
     if (numbers[key]) {
@@ -64,5 +67,8 @@ export function attachInput(canvas, handlers) {
     if (key === 'q') handlers.sell();
     if (key === 'w') handlers.well();
     if (key === 'h') handlers.help();
+    if (key === 'f') handlers.pond();
+    if (key === 't') handlers.villager();
+    if (key === 'g') handlers.gift();
   });
 }

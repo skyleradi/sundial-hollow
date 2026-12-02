@@ -4,7 +4,8 @@
 import { drawToolGlyph } from './art.js';
 import { CROP_BY_ID, DAYS_IN_SEASON, FESTIVALS, SEASON_GOALS, SEASONS, WEATHERS, cropsForSeason } from './crops.js';
 import { crateValue } from './state.js';
-import { crateList, stallList } from './world.js';
+import { dueIn } from './orders.js';
+import { UPGRADES, crateList, stallList } from './world.js';
 
 const el = (id) => document.getElementById(id);
 
@@ -31,10 +32,13 @@ export function hint(text) {
 export function hintFor(state) {
   const ripe = state.beds.flatMap((bed) => bed.tiles).filter((tile) => tile.crop && tile.crop.stage === 4).length;
   const dry = state.beds.flatMap((bed) => bed.tiles).filter((tile) => tile.tilled && tile.water === 0).length;
+  const waiting = (state.animals ?? []).filter((animal) => animal.produce > 0).length;
   if (ripe > 0) return `${ripe} square${ripe === 1 ? '' : 's'} ready to cut — sickle, then the stall.`;
+  if (waiting > 0) return `${waiting} animal${waiting === 1 ? ' has' : 's have'} something in the straw — click the paddock to take it.`;
   if (dry > 0) return `${dry} watered square${dry === 1 ? ' needs' : 's need'} a drink before nightfall.`;
   if (state.energy < 12) return 'You are nearly spent. The cottage door is open.';
   if (crateValue(state) > 0) return 'The crate has something in it — the stall counter will buy it.';
+  if (state.villager && !state.villager.talked) return `${state.villager.name} is at the fence. A word costs nothing.`;
   return 'Till a square, sow a seed, water it. A crop only grows on a night it drank.';
 }
 
@@ -86,6 +90,86 @@ function paintGlyphs(state) {
   }
 }
 
+function buildBarn(state) {
+  const list = el('barn-list');
+  if (!list) return;
+  list.textContent = '';
+  const pips = (hearts) => {
+    const full = Math.max(0, Math.min(5, Math.round(hearts / 2)));
+    return '●'.repeat(full) + '○'.repeat(5 - full);
+  };
+  for (const animal of state.animals ?? []) {
+    const li = document.createElement('li');
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = animal.name;
+    const hearts = document.createElement('span');
+    hearts.className = 'hearts';
+    hearts.textContent = pips(animal.hearts);
+    const mark = document.createElement('span');
+    if (animal.produce > 0) {
+      mark.className = 'ready';
+      mark.textContent = animal.kind === 'cow' ? 'milk' : 'egg';
+    } else {
+      mark.className = 'idle';
+      mark.textContent = animal.fed ? 'fed' : 'hungry';
+    }
+    li.append(who, hearts, mark);
+    list.appendChild(li);
+  }
+  if (state.villager) {
+    const li = document.createElement('li');
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = state.villager.name;
+    const hearts = document.createElement('span');
+    hearts.className = 'hearts';
+    hearts.textContent = pips(state.villager.hearts * 1.25);
+    const mark = document.createElement('span');
+    mark.className = state.villager.talked ? 'idle' : 'ready';
+    mark.textContent = state.villager.talked ? 'said' : 'at the fence';
+    li.append(who, hearts, mark);
+    list.appendChild(li);
+  }
+}
+
+/** The board: three notes, what each wants, how long is left, and what it pays. */
+function buildBoard(state) {
+  const list = el('order-list');
+  if (!list) return;
+  list.textContent = '';
+  for (const order of state.orders ?? []) {
+    const held = state.crate[order.want] ?? 0;
+    const li = document.createElement('li');
+    if (held < order.count) li.className = 'short';
+    li.dataset.order = order.id;
+    li.title = `${order.from} pays ${order.reward} marks for ${order.count} ${order.name} — due ${dueIn(state, order)}`;
+    const from = document.createElement('span');
+    from.className = 'from';
+    from.textContent = order.from;
+    const need = document.createElement('span');
+    need.className = 'need';
+    need.textContent = `${order.count}× ${order.name} · ${dueIn(state, order)}`;
+    const pay = document.createElement('span');
+    pay.className = 'pay';
+    pay.textContent = `${order.reward}`;
+    li.append(from, need, pay);
+    list.appendChild(li);
+  }
+  const compost = document.querySelector('#shop button[data-shop="compost"]');
+  if (compost) {
+    compost.textContent = `Compost ${state.fert ?? 0}·45`;
+    compost.disabled = (state.fert ?? 0) >= 9;
+  }
+  for (const key of ['can', 'hoe', 'sickle']) {
+    const button = document.querySelector(`#shop button[data-shop="${key}"]`);
+    if (!button) continue;
+    const level = state.upgrades?.[key] ?? 1;
+    button.textContent = level >= 3 ? `${key} max` : `${key} ${level}·${UPGRADES[key].costs[level + 1]}`;
+    button.disabled = level >= 3;
+  }
+}
+
 /** Bring the whole HUD up to date. Cheap parts run every frame, lists only on change. */
 export function sync(state) {
   const seasonLabel = el('season-label');
@@ -124,9 +208,32 @@ export function sync(state) {
     buildSeeds(state);
   }
   builtFor.chosen = state.chosen;
+  const barnKey = (state.animals ?? []).map((animal) => `${animal.hearts}:${animal.produce}:${animal.fed ? 1 : 0}`).join(',')
+    + `|${state.villager ? `${state.villager.hearts}:${state.villager.talked ? 1 : 0}` : ''}`;
+  if (barnKey !== builtFor.barn) {
+    buildBarn(state);
+    builtFor.barn = barnKey;
+  }
   if (builtFor.tool !== state.tool) {
     paintGlyphs(state);
     builtFor.tool = state.tool;
+  }
+
+  const forecastKey = (state.forecast ?? []).join(',');
+  if (forecastKey !== builtFor.forecast) {
+    const forecast = el('forecast');
+    if (forecast) {
+      const words = (state.forecast ?? []).map((sky) => (WEATHERS[sky] ?? WEATHERS.clear).label.split(' ')[0].toLowerCase());
+      forecast.textContent = `Next: ${words.join(' · ')}`;
+    }
+    builtFor.forecast = forecastKey;
+  }
+
+  const boardKey = (state.orders ?? []).map((order) => `${order.id}:${order.count}:${state.crate[order.want] ?? 0}`).join(',')
+    + `|${state.fert}|${state.upgrades?.can}${state.upgrades?.hoe}${state.upgrades?.sickle}`;
+  if (boardKey !== builtFor.board) {
+    buildBoard(state);
+    builtFor.board = boardKey;
   }
 }
 
